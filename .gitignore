@@ -1,0 +1,13 @@
+# Maven
+target/
+
+# Frontend
+node_modules/
+
+# IntelliJ (keep shared project files, ignore personal ones)
+.idea/workspace.xml
+.idea/shelf/
+*.iml
+
+# Local secrets
+.env
