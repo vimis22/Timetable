@@ -1,0 +1,26 @@
+.wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table th,
+.table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--border-light);
+  text-align: left;
+  vertical-align: middle;
+}
+.table th {
+  background: var(--brand);
+  color: #fff;
+  font-size: 14px;
+}
+.empty {
+  padding: 20px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--text);
+  line-height: 1.6;
+}
+.highlight td { animation: flash 2.3s ease-out; }
+@keyframes flash {
+  0%, 40% { background: #fff4c2; }
+  100% { background: transparent; }
+}

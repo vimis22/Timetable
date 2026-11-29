@@ -1,0 +1,23 @@
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+  background: #f1f4f9;
+}
+.card {
+  width: min(380px, 100%);
+  padding: 40px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+  text-align: center;
+  --brand: #003b5c;
+  --brand-hover: #005580;
+}
+.card form { text-align: left; }
+.card form button { width: 100%; margin-top: 8px; padding: 12px; }
+.logo { margin: 0; color: #003b5c; font-size: 40px; }
+.title { margin: 8px 0 0; color: #333; font-size: 20px; font-weight: normal; }
+.subtitle { margin: 10px 0 25px; color: #777; }

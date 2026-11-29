@@ -1,0 +1,25 @@
+.tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 14px 0 10px;
+}
+.selectAll { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.list {
+  max-height: 42vh;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.course {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px;
+  border-bottom: 1px solid var(--border-light);
+  cursor: pointer;
+}
+.course:last-child { border-bottom: 0; }
+.course input { margin-top: 3px; }
+.course small { display: block; margin-top: 3px; color: var(--text-muted); }

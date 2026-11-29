@@ -1,0 +1,32 @@
+.search { position: relative; max-width: 520px; margin-bottom: 18px; }
+.label { display: block; margin-bottom: 8px; font-weight: bold; }
+.suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  max-height: 320px;
+  margin-top: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+}
+.suggestion {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border-light);
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.suggestion:hover { background: var(--brand-soft); }
+.suggestion strong { color: var(--brand); }
+.suggestion span { color: var(--text-muted); }
+.empty { padding: 12px 14px; color: var(--text-muted); }

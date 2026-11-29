@@ -1,0 +1,9 @@
+.empty {
+  padding: 30px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.title { margin: 0 0 8px; color: var(--brand); }
+.text { margin: 0; color: var(--text-muted); }

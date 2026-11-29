@@ -1,0 +1,15 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  margin-bottom: 22px;
+}
+.card {
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.label { display: block; color: var(--text-muted); font-size: 14px; }
+.value { display: block; margin-top: 6px; color: var(--brand); font-size: 28px; }
+.hint { margin: 8px 0 0; color: var(--text-muted); font-size: 13px; }

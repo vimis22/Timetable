@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="allocation" />
+        <module name="datamanager" />
+        <module name="language" />
+        <module name="main" />
+        <module name="availability" />
+        <module name="requests" />
+        <module name="web" />
+        <module name="scheduling" />
+        <module name="systemlog" />
+        <module name="conflicts" />
+        <module name="course" />
+        <module name="api" />
+        <module name="page" />
+        <module name="user" />
+        <module name="notifications" />
+      </profile>
+    </annotationProcessing>
+  </component>
+</project>

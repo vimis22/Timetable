@@ -1,0 +1,70 @@
+/* Design tokens. Each role gets its own brand colour (admin = navy, lecturer = teal),
+   chosen by the data-theme attribute that AppShell sets. */
+:root {
+  --brand: #183153;
+  --brand-hover: #294b75;
+  --brand-sidebar: #183153;
+  --brand-soft: #e8eef5;
+
+  --text: #263746;
+  --text-muted: #66717d;
+  --border: #d7e0e9;
+  --border-light: #edf1f5;
+  --surface: #ffffff;
+  --background: #f4f6f9;
+
+  --success-bg: #e4f4eb;
+  --success-text: #176c45;
+  --warning-bg: #fff2d6;
+  --warning-text: #8a5a00;
+  --danger-bg: #fde8e8;
+  --danger-text: #9a2828;
+  --danger: #b83232;
+
+  --priority-1: #075b42;
+  --priority-2: #279b68;
+  --priority-3: #a9dcc0;
+
+  --radius: 9px;
+  --shadow: 0 2px 7px rgba(0, 0, 0, 0.05);
+}
+
+[data-theme='lecturer'] {
+  --brand: #00545e;
+  --brand-hover: #087b87;
+  --brand-sidebar: #004b55;
+  --brand-soft: #e3f5f5;
+  --text: #14212b;
+  --text-muted: #60727c;
+  --background: #eef4f8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--background);
+  color: var(--text);
+}
+
+h1, h2, h3 { margin-top: 0; }
+
+/* Native form controls share one look across the app. */
+input, select, textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd5df;
+  border-radius: 7px;
+  font: inherit;
+  background: #fff;
+  color: inherit;
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--brand-soft);
+  border-color: var(--brand);
+}
+input[type='checkbox'] { width: auto; }
+textarea { min-height: 100px; resize: vertical; }
+
+.muted { color: var(--text-muted); font-size: 14px; }

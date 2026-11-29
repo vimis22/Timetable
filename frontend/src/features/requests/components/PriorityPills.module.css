@@ -1,0 +1,5 @@
+.list { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { padding: 8px 10px; border-radius: 7px; font-size: 13px; font-weight: bold; }
+.priority1 { background: var(--priority-1); color: #fff; }
+.priority2 { background: var(--priority-2); color: #fff; }
+.priority3 { background: var(--priority-3); color: #174b35; }

@@ -1,0 +1,14 @@
+.field { margin-bottom: 16px; }
+.full { grid-column: 1 / -1; }
+.label { display: block; margin-bottom: 8px; font-weight: bold; }
+.required { color: #b91c1c; }
+.hint { margin-top: 6px; color: var(--text-muted); font-size: 12px; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+}
+@media (max-width: 550px) {
+  .grid { grid-template-columns: 1fr; }
+  .full { grid-column: auto; }
+}

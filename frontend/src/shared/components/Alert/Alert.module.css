@@ -1,0 +1,22 @@
+.alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 16px;
+  margin-bottom: 18px;
+  border-radius: 7px;
+  line-height: 1.5;
+}
+.success { background: var(--success-bg); color: var(--success-text); }
+.error { background: var(--danger-bg); color: var(--danger-text); }
+.warning { background: var(--warning-bg); color: var(--warning-text); border-left: 4px solid #d99a00; }
+.info { background: var(--brand-soft); color: var(--brand); }
+.dismiss {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
