@@ -31,7 +31,7 @@ export function AllCoursesPage() {
     setParams({ semester: next.semester ?? semester ?? '', view: next.view ?? view });
 
   const offerings = useAsync(semester ? () => courseApi.offerings(semester, view) : null, [semester, view]);
-  const lecturers = useAsync(() => userApi.listByRole('LECTURER'), []);
+  const lecturers = useAsync(() => userApi.listByRole('TEACHER'), []);
 
   const [detailsFor, setDetailsFor] = useState<CourseOffering | null>(null);
   const [assignFor, setAssignFor] = useState<CourseOffering | null>(null);

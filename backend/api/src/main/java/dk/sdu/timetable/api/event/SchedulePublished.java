@@ -5,5 +5,5 @@ import java.time.LocalDateTime;
 /**
  * The schedule of a semester was published. Sent by scheduling.
  */
-public record SchedulePublished(LocalDateTime occurredAt) implements DomainEvent {
+public record SchedulePublished(String semesterCode, LocalDateTime occurredAt) implements DomainEvent {
 }

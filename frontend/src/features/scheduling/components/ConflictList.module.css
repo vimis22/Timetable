@@ -1,0 +1,13 @@
+.list { max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--danger);
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 14px;
+}

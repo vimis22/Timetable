@@ -3,7 +3,7 @@ package dk.sdu.timetable.api.event;
 import java.time.LocalDateTime;
 
 /**
- * A scheduling conflict was found. Sent by conflicts.
+ * Scheduling conflicts were found. Sent by conflicts.
  */
-public record ConflictDetected(LocalDateTime occurredAt) implements DomainEvent {
+public record ConflictDetected(String semesterCode, int count, LocalDateTime occurredAt) implements DomainEvent {
 }

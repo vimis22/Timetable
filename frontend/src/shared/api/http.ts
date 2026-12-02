@@ -16,13 +16,7 @@ export interface ApiRequest {
   body?: unknown;
 }
 
-const USE_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true';
-
 async function send<T>(request: ApiRequest): Promise<T> {
-  if (USE_MOCKS) {
-    const { mockTransport } = await import('@/mocks/mockServer');
-    return mockTransport<T>(request);
-  }
   return fetchTransport<T>(request);
 }
 

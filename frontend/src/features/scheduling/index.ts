@@ -1,2 +1,2 @@
-// Not implemented yet. See features/course for the pattern to follow.
-export {};
+/** Public API of the scheduling feature. */
+export { schedulingFeature } from './routes';

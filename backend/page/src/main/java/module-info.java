@@ -1,9 +1,10 @@
 /**
- * Dashboard data for each role.
+ * Dashboard data for each role, collected through the other modules' query interfaces.
  */
 module dk.sdu.timetable.page {
     requires dk.sdu.timetable.api;
 
-    // Enable each line below when its class is implemented (it is abstract until then):
-    // provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.page.PageFeature;
+    opens dk.sdu.timetable.page.domain to com.fasterxml.jackson.databind;
+
+    provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.page.PageFeature;
 }

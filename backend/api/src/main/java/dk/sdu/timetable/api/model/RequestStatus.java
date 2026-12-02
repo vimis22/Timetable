@@ -1,7 +1,8 @@
 package dk.sdu.timetable.api.model;
 
 /**
- * Status of a change request: pending, approved or rejected.
+ * Status of a change request.
  */
 public enum RequestStatus {
+    PENDING, APPROVED, REJECTED
 }

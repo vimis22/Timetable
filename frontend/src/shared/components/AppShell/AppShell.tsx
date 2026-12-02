@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Sidebar, type NavItem } from './Sidebar';
 import styles from './AppShell.module.css';
 
-export type Theme = 'admin' | 'lecturer';
+export type Theme = 'admin' | 'planner' | 'lecturer';
 
 interface AppShellProps {
   theme: Theme;

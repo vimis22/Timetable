@@ -29,6 +29,13 @@
   --shadow: 0 2px 7px rgba(0, 0, 0, 0.05);
 }
 
+[data-theme='planner'] {
+  --brand: #4a2f6b;
+  --brand-hover: #654489;
+  --brand-sidebar: #3d2759;
+  --brand-soft: #efe8f6;
+}
+
 [data-theme='lecturer'] {
   --brand: #00545e;
   --brand-hover: #087b87;

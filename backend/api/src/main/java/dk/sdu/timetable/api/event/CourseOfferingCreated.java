@@ -5,5 +5,5 @@ import java.time.LocalDateTime;
 /**
  * A course was offered in a semester. Sent by course.
  */
-public record CourseOfferingCreated(LocalDateTime occurredAt) implements DomainEvent {
+public record CourseOfferingCreated(int courseOfferingId, LocalDateTime occurredAt) implements DomainEvent {
 }

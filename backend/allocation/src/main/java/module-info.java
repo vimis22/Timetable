@@ -1,9 +1,10 @@
 /**
- * Classrooms and room allocation.
+ * Buildings, classrooms and equipment.
  */
 module dk.sdu.timetable.allocation {
     requires dk.sdu.timetable.api;
 
-    // Enable each line below when its class is implemented (it is abstract until then):
-    // provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.allocation.AllocationFeature;
+    opens dk.sdu.timetable.allocation.web to com.fasterxml.jackson.databind;
+
+    provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.allocation.AllocationFeature;
 }

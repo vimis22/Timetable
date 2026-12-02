@@ -3,6 +3,7 @@ import { allocationFeature } from './allocation';
 import { courseFeature } from './course';
 import { pageFeature } from './page';
 import { requestsFeature } from './requests';
+import { schedulingFeature } from './scheduling';
 
 /**
  * Feature registry: the frontend equivalent of ServiceLoader in the backend.
@@ -14,4 +15,5 @@ export const features: FeatureDefinition[] = [
   courseFeature,
   requestsFeature,
   allocationFeature,
+  schedulingFeature,
 ];

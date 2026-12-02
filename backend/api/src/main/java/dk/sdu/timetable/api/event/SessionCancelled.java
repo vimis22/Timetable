@@ -5,5 +5,5 @@ import java.time.LocalDateTime;
 /**
  * A session was cancelled. Sent by scheduling.
  */
-public record SessionCancelled(LocalDateTime occurredAt) implements DomainEvent {
+public record SessionCancelled(int sessionId, int teacherId, LocalDateTime occurredAt) implements DomainEvent {
 }

@@ -1,7 +1,9 @@
 package dk.sdu.timetable.scheduling.domain;
 
+import java.time.LocalDateTime;
+
 /**
- * New time and/or classroom for a session, with the reason.
+ * New time and classroom for one session, with the reason.
  */
-public record SessionMoveInfo() {
+public record SessionMoveInfo(LocalDateTime startAt, LocalDateTime endAt, int classroomId, String reason) {
 }

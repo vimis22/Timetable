@@ -19,6 +19,8 @@ export function RequireRole({ role, children }: RequireRoleProps) {
   return <>{children}</>;
 }
 
+const HOME: Record<Role, string> = { ADMIN: '/admin', PLANNER: '/planner', TEACHER: '/lecturer' };
+
 export function homePathFor(role: Role): string {
-  return role === 'ADMIN' ? '/admin' : '/lecturer';
+  return HOME[role];
 }

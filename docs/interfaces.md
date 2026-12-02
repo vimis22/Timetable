@@ -741,3 +741,21 @@ Er gennemført i koden. Tabellen viser, hvad der blev ændret:
 | – | Tilføj `SemesterRef`, `CourseOfferingRef`, `SessionRef`, `RequirementRef`, `BuildingRef`, `RoomTypeRef`, `EquipmentRef`, `TeacherAbsenceRef`, `ClassroomClosureRef`, `Conflict`, `SessionCandidate`, `RequestStatus` | Data, der deles mellem modulerne |
 | `TimeSlot` (fast formiddag/eftermiddag) | Erstat med `WeeklySlot(weekday, start, end)` | Fleksible tider på minuttet |
 | `OfferingRepository`-klassen i course | Omdøb til `CourseOfferingRepository` | Entiteten hedder Course_Offering i ER-diagrammet |
+
+## Tilføjet under implementeringen
+
+Implementeringen viste, at disse metoder manglede. De følger samme navngivning og CRUD-rækkefølge:
+
+| Interface | Tilføjet | Hvorfor |
+|---|---|---|
+| `Database` | `void migrate(List<Migrations> migrations)` | main samler alle modulers SQL-scripts; datamanager kører dem |
+| `CourseQuery` | `getAllCourseTypes()`, `getHasTypeByCourseId(int courseId)` | requests skal vide kursets undervisningstyper (krav gælder pr. type) |
+| `CourseTypeRepository` | `getCourseTypeByCourseId(int courseId)` | bruges af `CourseQuery.getHasTypeByCourseId` |
+| `ClassroomRepository` | `getClassroomTypeByClassroomId(int)`, `getContainsByClassroomId(int)` | et lokales typer og udstyr skal kunne læses |
+| `RoomTypeRepository` | `getSuitableRoomByCourseTypeId(int)` | uden regler for en undervisningstype passer alle lokaler |
+| `TeacherAbsenceRepository` | `getTeacherAbsenceById(int)` | en underviser må kun slette sit eget fravær |
+| Events | `ScheduleUnpublished` | scheduling sender events; course (som ejer semester-tabellen) opdaterer status |
+| Delte typer | `CourseTypeRef` | undervisningstype delt mellem modulerne |
+
+Login, logout og "hvem er jeg" (`/api/user/login`, `/logout`, `/me`) ligger i **main**, fordi sessioner er
+infrastruktur. Selve kontrollen af brugernavn og kodeord sker i user-modulet gennem `AuthService`.

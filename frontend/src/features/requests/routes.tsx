@@ -6,7 +6,7 @@ import { MyRequestsPage } from './pages/MyRequestsPage';
 export const requestsFeature: FeatureDefinition = {
   id: 'requests',
   routes: {
-    admin: [
+    planner: [
       { path: 'change-requests', element: <ChangeRequestsPage />, nav: { label: 'Change Requests', icon: '☷', order: 20 } },
     ],
     lecturer: [

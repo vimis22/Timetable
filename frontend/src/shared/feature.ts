@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
  */
 
 /** Part of the application a route belongs to. Each area has its own layout and role. */
-export type Area = 'admin' | 'lecturer';
+export type Area = 'admin' | 'planner' | 'lecturer';
 
 export interface FeatureRoute {
   /** Relative to the area, e.g. "courses" → /admin/courses. Empty string = area start page. */

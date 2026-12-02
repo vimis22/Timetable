@@ -4,6 +4,10 @@
 module dk.sdu.timetable.systemlog {
     requires dk.sdu.timetable.api;
 
-    // Enable each line below when its class is implemented (it is abstract until then):
-    // provides dk.sdu.timetable.api.log.SystemLog with dk.sdu.timetable.systemlog.DatabaseSystemLog;
+    uses dk.sdu.timetable.api.data.Database;
+
+    opens dk.sdu.timetable.systemlog.domain to com.fasterxml.jackson.databind;
+
+    provides dk.sdu.timetable.api.log.SystemLog with dk.sdu.timetable.systemlog.DatabaseSystemLog;
+    provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.systemlog.SystemLogFeature;
 }

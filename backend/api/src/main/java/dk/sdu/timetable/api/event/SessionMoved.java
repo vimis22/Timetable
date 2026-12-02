@@ -5,5 +5,5 @@ import java.time.LocalDateTime;
 /**
  * A session was moved to another time or classroom. Sent by scheduling.
  */
-public record SessionMoved(LocalDateTime occurredAt) implements DomainEvent {
+public record SessionMoved(int sessionId, int teacherId, LocalDateTime occurredAt) implements DomainEvent {
 }

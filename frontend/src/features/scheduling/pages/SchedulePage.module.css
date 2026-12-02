@@ -1,0 +1,3 @@
+.toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 20px; max-width: 600px; }
+.toolbar > div { flex: 1; }
+.filter { display: flex; align-items: center; gap: 8px; margin-bottom: 26px; cursor: pointer; }

@@ -5,17 +5,17 @@ React 18 + TypeScript + Vite. Ported from the PHP pages in `php-implementation/`
 ## Run
 ```bash
 npm install
-npm run dev        # http://localhost:5173  (uses the mock backend, see .env.development)
+npm run dev        # http://localhost:5173 - calls the Java backend on :8080 through the Vite proxy
 npm run build      # type-checks and writes the build to ../web/src/main/resources/public
 ```
 
-Test logins (mock backend): `admin / Admin@12345`, `lecturer1 / Lecturer@123`, `lecturer2 / Lecturer@123`.
-Mock data is kept per browser tab; close the tab to reset it.
+The Java backend must be running (see the root README). Test logins: `admin / Admin@12345`,
+`planner1 / Planner@123`, `lecturer1 / Lecturer@123`, `lecturer2 / Lecturer@123`.
 
 ## Structure
 ```
 src/
-├─ app/          Wires everything together: router, layouts per area (admin / lecturer)
+├─ app/          Wires everything together: router, layouts per area (admin / planner / lecturer)
 ├─ features/     One folder per backend module (same names as backend/)
 │  └─ <feature>/
 │     ├─ index.ts      Public API – the ONLY file other code may import from
@@ -27,10 +27,9 @@ src/
 │     └─ lib/          Pure functions (validation etc.), no React
 ├─ shared/       Used by all features, knows nothing about them
 │  ├─ components/  UI kit: Button, Modal, Panel, DataTable, Field, Alert, ...
-│  ├─ api/http.ts  The single HTTP client (switches to mocks when VITE_USE_MOCKS=true)
+│  ├─ api/http.ts  The single HTTP client
 │  ├─ hooks/       useAsync, useFlashMessage, useClickOutside
 │  └─ lib/         Semester codes, time slots, formatting
-└─ mocks/        Temporary fake backend; delete when the Java API is ready
 ```
 
 ## Rules
@@ -48,9 +47,11 @@ src/
 | admin_dashboard.php | page/pages/AdminDashboardPage | /admin |
 | admin-all-courses.php | course/pages/AllCoursesPage | /admin/courses |
 | admin-add-courses.php | course/pages/AddCoursePage | /admin/courses/new |
-| admin-change-requests.php | requests/pages/ChangeRequestsPage | /admin/change-requests |
+| admin-change-requests.php | requests/pages/ChangeRequestsPage | /planner/change-requests |
 | teacher_dashboard.php | page/pages/TeacherDashboardPage | /lecturer |
 | my-courses.php | course/pages/MyCoursesPage | /lecturer/courses |
 | course-requirements.php | requests/pages/CourseRequirementsPage | /lecturer/courses/:id/requirements |
 | my-requests.php | requests/pages/MyRequestsPage | /lecturer/requests |
 | lecturer-classrooms.php | allocation/pages/ClassroomsPage | /lecturer/classrooms |
+| – (new) | scheduling/pages/SchedulePage | /planner/schedule |
+| – (new) | page/pages/PlannerDashboardPage | /planner |

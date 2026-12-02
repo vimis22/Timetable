@@ -15,9 +15,8 @@ export function AdminDashboardPage() {
           action={{ label: 'Manage Courses', to: '/admin/courses' }}
         />
         <DashboardCard
-          title="Change Requests"
-          description="Review lecturers' requests to change their submitted classroom or preferred times."
-          action={{ label: 'Review Requests', to: '/admin/change-requests' }}
+          title="Users"
+          description="Create users, give them a role (Admin, Planner or Teacher) and reset passwords."
         />
         <DashboardCard
           title="Timetable Management"

@@ -5,5 +5,5 @@ import java.time.LocalDateTime;
 /**
  * A teacher submitted course requirements. Sent by requests.
  */
-public record RequirementsSubmitted(LocalDateTime occurredAt) implements DomainEvent {
+public record RequirementsSubmitted(int requirementId, int teacherId, int courseOfferingId, LocalDateTime occurredAt) implements DomainEvent {
 }

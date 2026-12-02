@@ -12,5 +12,6 @@ interface AreaConfig {
 /** Each area of the app: who may enter it and how it looks. */
 export const AREAS: Record<Area, AreaConfig> = {
   admin: { role: 'ADMIN', theme: 'admin', brand: 'SDU Admin' },
-  lecturer: { role: 'LECTURER', theme: 'lecturer', brand: '◆ SDU', brandSubtitle: 'Syddansk Universitet' },
+  planner: { role: 'PLANNER', theme: 'planner', brand: 'SDU Planner' },
+  lecturer: { role: 'TEACHER', theme: 'lecturer', brand: '◆ SDU', brandSubtitle: 'Syddansk Universitet' },
 };

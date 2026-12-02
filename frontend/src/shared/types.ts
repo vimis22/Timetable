@@ -1,6 +1,6 @@
 /** Domain primitives shared by every feature (mirrors dk.sdu.timetable.api.model / security). */
 
-export type Role = 'ADMIN' | 'LECTURER' | 'PLANNER';
+export type Role = 'ADMIN' | 'PLANNER' | 'TEACHER';
 
 export interface CurrentUser {
   id: number;
