@@ -3,7 +3,7 @@ package dk.sdu.timetable.language;
 import dk.sdu.timetable.api.module.Feature;
 
 /**
- * Entry point of the language module. Translations (Danish/English).
+ * Entry point of the language module. Not implemented yet.
  */
-public final class LanguageFeature implements Feature {
+public abstract class LanguageFeature implements Feature {
 }

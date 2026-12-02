@@ -3,7 +3,7 @@ package dk.sdu.timetable.user.domain;
 import dk.sdu.timetable.api.security.AuthService;
 
 /**
- * AuthService implementation (password check, active users).
+ * AuthService implementation (password check, active users). Not implemented yet.
  */
-public final class SessionAuthService implements AuthService {
+public abstract class SessionAuthService implements AuthService {
 }

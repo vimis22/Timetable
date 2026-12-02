@@ -3,7 +3,7 @@ package dk.sdu.timetable.page;
 import dk.sdu.timetable.api.module.Feature;
 
 /**
- * Entry point of the page module. Dashboard data for each role.
+ * Entry point of the page module. Not implemented yet.
  */
-public final class PageFeature implements Feature {
+public abstract class PageFeature implements Feature {
 }

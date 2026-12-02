@@ -3,7 +3,7 @@ package dk.sdu.timetable.course;
 import dk.sdu.timetable.api.module.Feature;
 
 /**
- * Entry point of the course module. Course catalog, semesters, offerings and lecturer assignment.
+ * Entry point of the course module. Not implemented yet.
  */
-public final class CourseFeature implements Feature {
+public abstract class CourseFeature implements Feature {
 }

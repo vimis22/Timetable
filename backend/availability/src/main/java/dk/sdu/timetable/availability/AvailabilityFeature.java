@@ -3,7 +3,7 @@ package dk.sdu.timetable.availability;
 import dk.sdu.timetable.api.module.Feature;
 
 /**
- * Entry point of the availability module. Lecturer availability.
+ * Entry point of the availability module. Not implemented yet.
  */
-public final class AvailabilityFeature implements Feature {
+public abstract class AvailabilityFeature implements Feature {
 }

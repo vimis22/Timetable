@@ -1,9 +1,13 @@
 package dk.sdu.timetable.course.domain;
 
-import dk.sdu.timetable.api.query.CourseQuery;
+import java.util.Set;
 
 /**
- * Course rules; publishes CourseQuery.
+ * Course catalog use cases. Called by: Admin.
  */
-public final class CourseService implements CourseQuery {
+public interface CourseService {
+    Course createCourse(CourseInfo info);
+    void updateCourseById(int courseId, CourseInfo info);
+    void updateHasTypeByCourseId(int courseId, Set<Integer> courseTypeIds);   // lecture, exercise, ...
+    void deleteCourseById(int courseId);   // blocked if the course has offerings
 }

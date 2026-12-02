@@ -1,7 +1,9 @@
 package dk.sdu.timetable.conflicts.domain;
 
+import dk.sdu.timetable.api.query.ConflictQuery;
+
 /**
- * Finds conflicts in a timetable.
+ * ConflictQuery implementation: runs every ConflictRule. Not implemented yet.
  */
-public final class ConflictDetector {
+public abstract class ConflictDetector implements ConflictQuery {
 }

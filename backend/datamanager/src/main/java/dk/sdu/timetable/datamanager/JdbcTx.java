@@ -3,7 +3,7 @@ package dk.sdu.timetable.datamanager;
 import dk.sdu.timetable.api.data.Tx;
 
 /**
- * Tx implementation over a JDBC connection.
+ * Tx implementation over a JDBC connection. Not implemented yet.
  */
-public final class JdbcTx implements Tx {
+public abstract class JdbcTx implements Tx {
 }

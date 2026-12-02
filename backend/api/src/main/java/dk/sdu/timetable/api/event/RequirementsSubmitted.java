@@ -1,7 +1,9 @@
 package dk.sdu.timetable.api.event;
 
+import java.time.LocalDateTime;
+
 /**
- * A lecturer submitted course requirements.
+ * A teacher submitted course requirements. Sent by requests.
  */
-public record RequirementsSubmitted() implements DomainEvent {
+public record RequirementsSubmitted(LocalDateTime occurredAt) implements DomainEvent {
 }

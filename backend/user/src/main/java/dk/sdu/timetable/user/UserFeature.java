@@ -3,7 +3,7 @@ package dk.sdu.timetable.user;
 import dk.sdu.timetable.api.module.Feature;
 
 /**
- * Entry point of the user module. Login, sessions, roles and user administration.
+ * Entry point of the user module. Not implemented yet.
  */
-public final class UserFeature implements Feature {
+public abstract class UserFeature implements Feature {
 }

@@ -3,7 +3,7 @@ package dk.sdu.timetable.requests;
 import dk.sdu.timetable.api.module.Feature;
 
 /**
- * Entry point of the requests module. Course requirements and change requests.
+ * Entry point of the requests module. Not implemented yet.
  */
-public final class RequestsFeature implements Feature {
+public abstract class RequestsFeature implements Feature {
 }

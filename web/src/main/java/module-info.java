@@ -4,5 +4,6 @@
 module dk.sdu.timetable.web {
     requires dk.sdu.timetable.api;
 
-    provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.web.WebFeature;
+    // Enable each line below when its class is implemented (it is abstract until then):
+    // provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.web.WebFeature;
 }

@@ -1,0 +1,387 @@
+@startchen ER-Diagram
+' =====================================================================
+'  SDU Timetable Management System - ER diagram (Chen notation)
+'  Render: java -DPLANTUML_LIMIT_SIZE=16384 -jar plantuml.jar docs/er-diagram.puml
+'          (the diagram is larger than PlantUML's default 4096 px limit; or use -tsvg)
+'
+'  Decisions reflected here:
+'   - Three roles: Admin, Planner, Teacher (a user has exactly one).
+'   - Personal data: no address/birth/location; work phone is kept.
+'   - Flexible times to the minute (no fixed morning/afternoon blocks).
+'   - The schedule is planned for a whole semester as weekly patterns
+'     (Session_Series). Each pattern produces one Session per week, which
+'     can be changed or cancelled on its own ("only this time"), or the
+'     pattern can be changed ("all future sessions").
+'   - Requirement (locked once submitted) and Change_Request are separate.
+'   - Course M:N Semester is modelled as the entity Course_Offering,
+'     because the offering has its own data and other entities point to it.
+' =====================================================================
+
+' ================================================================ Users
+entity User {
+  username <<key>>
+  password_hash
+  name {
+    first_name
+    middle_name
+    last_name
+  }
+  email
+  work_phone
+  is_active
+}
+
+entity Admin {
+}
+
+entity Planner {
+}
+
+entity Teacher {
+}
+
+' Every user has exactly one role.
+User =>= d { Admin, Planner, Teacher }
+
+' ================================================================ Courses and semesters
+entity Course {
+  code <<key>>
+  name
+  department
+  ects
+}
+
+entity Course_Type {
+  name <<key>>
+}
+
+entity Semester {
+  code <<key>>
+  term
+  year
+  start_date
+  end_date
+  requirements_deadline
+  schedule_status
+}
+
+' Course M:N Semester
+entity Course_Offering {
+  student_count
+  is_muted
+}
+
+relationship Has_Type {
+}
+Course -M- Has_Type
+Has_Type -N- Course_Type
+
+relationship Offered_As {
+}
+Course -1- Offered_As
+Offered_As -N- Course_Offering
+
+relationship Offered_In {
+}
+Semester -1- Offered_In
+Offered_In -N- Course_Offering
+
+relationship Teaches {
+}
+Teacher -M- Teaches
+Teaches -N- Course_Offering
+
+relationship Manages_Course {
+}
+Admin -1- Manages_Course
+Manages_Course -N- Course
+
+relationship Manages_Semester {
+}
+Admin -1- Manages_Semester
+Manages_Semester -N- Semester
+
+' ================================================================ Buildings, classrooms, equipment
+entity Building {
+  name <<key>>
+  campus
+}
+
+entity Classroom {
+  room_number
+  floor
+  capacity
+  seat_columns
+  description
+}
+
+entity Room_Type {
+  name <<key>>
+}
+
+entity Equipment {
+  name <<key>>
+  description
+}
+
+entity Equipment_Type {
+  name <<key>>
+}
+
+relationship Located_In {
+}
+Classroom -N- Located_In
+Located_In -1- Building
+
+relationship Classroom_Type {
+}
+Classroom -M- Classroom_Type
+Classroom_Type -N- Room_Type
+
+relationship Contains {
+  quantity
+}
+Classroom -M- Contains
+Contains -N- Equipment
+
+relationship Of_Type {
+}
+Equipment -N- Of_Type
+Of_Type -1- Equipment_Type
+
+' ================================================================ Availability
+' Weekly pattern: when a teacher/classroom can be used every week.
+entity Teacher_Availability {
+  weekday
+  start_time
+  end_time
+}
+
+entity Classroom_Availability {
+  weekday
+  start_time
+  end_time
+}
+
+' One-off absence on a specific date (sick, conference, room closed).
+' This is what triggers changes in the middle of the semester.
+entity Teacher_Absence {
+  start_at
+  end_at
+  reason
+}
+
+entity Classroom_Closure {
+  start_at
+  end_at
+  reason
+}
+
+relationship Teacher_Is_Available {
+}
+Teacher -1- Teacher_Is_Available
+Teacher_Is_Available -N- Teacher_Availability
+
+relationship Teacher_Is_Absent {
+}
+Teacher -1- Teacher_Is_Absent
+Teacher_Is_Absent -N- Teacher_Absence
+
+relationship Classroom_Is_Available {
+}
+Classroom -1- Classroom_Is_Available
+Classroom_Is_Available -N- Classroom_Availability
+
+relationship Classroom_Is_Closed {
+}
+Classroom -1- Classroom_Is_Closed
+Classroom_Is_Closed -N- Classroom_Closure
+
+' ================================================================ Requirements and change requests
+entity Requirement {
+  minimum_capacity
+  seat_columns
+  special_requirements
+  submitted_at
+}
+
+entity Preferred_Time {
+  priority
+  weekday
+  start_time
+  end_time
+}
+
+entity Change_Request {
+  request_type
+  reason
+  status
+  admin_response
+  submitted_at
+  reviewed_at
+}
+
+entity Requested_Time {
+  priority
+  weekday
+  start_time
+  end_time
+}
+
+relationship Submits {
+}
+Teacher -1- Submits
+Submits -N- Requirement
+
+relationship Required_For {
+}
+Requirement -N- Required_For
+Required_For -1- Course_Offering
+
+' One requirement per kind of teaching, e.g. lectures in an auditorium on Tuesday,
+' exercises in a smaller room on Thursday.
+relationship Requirement_Type {
+}
+Requirement -N- Requirement_Type
+Requirement_Type -1- Course_Type
+
+relationship Preferred_Time_List {
+}
+Requirement -1- Preferred_Time_List
+Preferred_Time_List -N- Preferred_Time
+
+relationship Wants_Room_Type {
+}
+Requirement -N- Wants_Room_Type
+Wants_Room_Type -1- Room_Type
+
+relationship Prefers_Building {
+}
+Requirement -N- Prefers_Building
+Prefers_Building -1- Building
+
+relationship Needs_Equipment {
+  quantity
+}
+Requirement -M- Needs_Equipment
+Needs_Equipment -N- Equipment
+
+relationship Changes {
+}
+Requirement -1- Changes
+Changes -N- Change_Request
+
+relationship Requested_Time_List {
+}
+Change_Request -1- Requested_Time_List
+Requested_Time_List -N- Requested_Time
+
+relationship Reviews {
+}
+Planner -1- Reviews
+Reviews -N- Change_Request
+
+' ================================================================ Scheduling
+' Session_Series = the weekly pattern the planner lays out for the semester.
+entity Session_Series {
+  weekday
+  start_time
+  end_time
+  valid_from
+  valid_to
+}
+
+' Session = one concrete occurrence (date + time). Generated from the series;
+' can be moved or cancelled on its own (also by drag and drop).
+entity Session {
+  start_at
+  end_at
+  status
+  is_modified
+  change_reason
+}
+
+relationship Series_For {
+}
+Course_Offering -1- Series_For
+Series_For -N- Session_Series
+
+relationship Series_Room {
+}
+Session_Series -N- Series_Room
+Series_Room -1- Classroom
+
+relationship Series_Teacher {
+}
+Session_Series -N- Series_Teacher
+Series_Teacher -1- Teacher
+
+relationship Occurrence_Of {
+}
+Session_Series -1- Occurrence_Of
+Occurrence_Of -N- Session
+
+relationship Held_In {
+}
+Session -N- Held_In
+Held_In -1- Classroom
+
+relationship Taught_By {
+}
+Session -N- Taught_By
+Taught_By -1- Teacher
+
+' Course_Type = kind of teaching (lecture, exercise, experiment, ...).
+' Each weekly block has one type; the type decides which room types fit.
+relationship Series_Type {
+}
+Session_Series -N- Series_Type
+Series_Type -1- Course_Type
+
+relationship Suitable_Room {
+}
+Course_Type -M- Suitable_Room
+Suitable_Room -N- Room_Type
+
+relationship Plans {
+}
+Planner -1- Plans
+Plans -N- Session_Series
+
+' ================================================================ Notifications and log
+entity Notification {
+  title
+  message
+  type
+  is_read
+  created_at
+}
+
+entity Log_Entry {
+  action
+  entity_type
+  entity_id
+  details
+  created_at
+}
+
+relationship Receives {
+}
+User -1- Receives
+Receives -N- Notification
+
+relationship About_Request {
+}
+Change_Request -1- About_Request
+About_Request -N- Notification
+
+relationship About_Session {
+}
+Session -1- About_Session
+About_Session -N- Notification
+
+relationship Performs {
+}
+User -1- Performs
+Performs -N- Log_Entry
+@endchen

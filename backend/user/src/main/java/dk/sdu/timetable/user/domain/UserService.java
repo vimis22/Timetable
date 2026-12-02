@@ -1,9 +1,16 @@
 package dk.sdu.timetable.user.domain;
 
-import dk.sdu.timetable.api.query.UserDirectory;
+import dk.sdu.timetable.api.model.UserRef;
+import dk.sdu.timetable.api.security.Role;
 
 /**
- * Users and roles; publishes UserDirectory.
+ * User administration use cases. Called by: Admin.
  */
-public final class UserService implements UserDirectory {
+public interface UserService {
+    UserRef createUser(UserInfo info, Role role);
+    void updateUserById(int userId, UserInfo info);   // name, email, work phone
+    void updateUserRoleById(int userId, Role role);
+    void deactivateUserById(int userId);   // users are deactivated, not deleted
+    void activateUserById(int userId);
+    void resetUserPasswordById(int userId, String newPassword);   // replaces reset_admin_password.php
 }

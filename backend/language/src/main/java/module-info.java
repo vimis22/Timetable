@@ -4,5 +4,6 @@
 module dk.sdu.timetable.language {
     requires dk.sdu.timetable.api;
 
-    provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.language.LanguageFeature;
+    // Enable each line below when its class is implemented (it is abstract until then):
+    // provides dk.sdu.timetable.api.module.Feature with dk.sdu.timetable.language.LanguageFeature;
 }

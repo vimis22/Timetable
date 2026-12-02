@@ -6,5 +6,6 @@ module dk.sdu.timetable.datamanager {
     requires com.zaxxer.hikari;
     requires org.postgresql.jdbc;
 
-    provides dk.sdu.timetable.api.data.Database with dk.sdu.timetable.datamanager.PostgresDatabase;
+    // Enable each line below when its class is implemented (it is abstract until then):
+    // provides dk.sdu.timetable.api.data.Database with dk.sdu.timetable.datamanager.PostgresDatabase;
 }

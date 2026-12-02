@@ -3,7 +3,7 @@ package dk.sdu.timetable.conflicts;
 import dk.sdu.timetable.api.module.Feature;
 
 /**
- * Entry point of the conflicts module. Detection of room, lecturer and time conflicts.
+ * Entry point of the conflicts module. Not implemented yet.
  */
-public final class ConflictsFeature implements Feature {
+public abstract class ConflictsFeature implements Feature {
 }
