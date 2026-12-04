@@ -44,7 +44,8 @@ public final class ScheduleHandlers {
     }
 
     /** A session with readable names, for the planner's schedule page. */
-    record SessionView(int id, int sessionSeriesId, String courseCode, String courseName, int classroomId, String classroom,
+    record SessionView(int id, int sessionSeriesId, int courseOfferingId, int courseTypeId, int teacherId,
+                       String courseCode, String courseName, int classroomId, String classroom,
                        String teacher, LocalDateTime startAt, LocalDateTime endAt, String status, boolean modified) {
     }
 
@@ -126,7 +127,8 @@ public final class ScheduleHandlers {
         String room = rooms.get().flatMap(r -> r.getClassroomById(s.classroomId()))
                 .map(c -> c.roomNumber() + " (" + c.buildingName() + ")").orElse("Room " + s.classroomId());
         String teacher = users.get().flatMap(u -> u.getUserById(s.teacherId())).map(UserRef::fullName).orElse("Teacher " + s.teacherId());
-        return new SessionView(s.id(), s.sessionSeriesId(), offering.courseCode(), offering.courseName(), s.classroomId(), room,
+        return new SessionView(s.id(), s.sessionSeriesId(), s.courseOfferingId(), s.courseTypeId(), s.teacherId(),
+                offering.courseCode(), offering.courseName(), s.classroomId(), room,
                 teacher, s.startAt(), s.endAt(), s.status(), s.modified());
     }
 

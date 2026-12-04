@@ -2,6 +2,9 @@
 export interface SessionView {
   id: number;
   sessionSeriesId: number;
+  courseOfferingId: number;
+  courseTypeId: number;
+  teacherId: number;
   courseCode: string;
   courseName: string;
   classroomId: number;
@@ -32,4 +35,15 @@ export interface SessionMove {
   endAt: string;
   classroomId: number;
   reason: string;
+}
+
+/** A session at a possible new place, checked for conflicts before it is saved (POST /api/conflicts/check). */
+export interface SessionCandidate {
+  sessionId: number | null;
+  courseOfferingId: number;
+  courseTypeId: number;
+  classroomId: number;
+  teacherId: number;
+  startAt: string;
+  endAt: string;
 }

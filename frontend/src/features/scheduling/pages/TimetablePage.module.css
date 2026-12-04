@@ -1,0 +1,57 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 28px;
+  margin-bottom: 16px;
+}
+
+.semester { min-width: 180px; }
+.semester > div { margin-bottom: 0; }
+
+.weekNav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.weekLabel {
+  display: flex;
+  flex-direction: column;
+  min-width: 170px;
+  text-align: center;
+}
+
+.weekLabel span { font-size: 13px; color: var(--text-muted); }
+
+.stats {
+  display: flex;
+  gap: 14px;
+  margin-left: auto;
+  padding-bottom: 8px;
+  font-size: 14px;
+}
+
+.good { color: var(--success-text); font-weight: 700; }
+.bad { color: var(--danger); font-weight: 700; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 12px 0 20px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 18px; height: 12px; border-radius: 3px; border: 2px solid; }
+
+.swatchConflict {
+  border-color: var(--danger) !important;
+  background: repeating-linear-gradient(135deg, #fff 0 3px, rgba(184, 50, 50, 0.25) 3px 6px);
+}
+
+.swatchCancelled { border-style: dashed !important; border-color: var(--text-muted) !important; opacity: 0.6; }
+.swatchGood { border-style: dashed !important; border-color: var(--success-text) !important; background: var(--success-bg); }
+.swatchBad { border-style: dashed !important; border-color: var(--danger) !important; background: var(--danger-bg); }
