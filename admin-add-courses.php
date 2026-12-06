@@ -1,4 +1,5 @@
 <?php
+session_name("SDU_ADMIN_SESSION");
 session_start();
 require_once "db.php";
 
@@ -21,7 +22,11 @@ $messageType = '';
 $courseCode = '';
 $courseName = '';
 $department = '';
+$termNumber = '';
+$courseType = '';
+$departmentOptions = ['CSE', 'Department of Mathematics and Computer Science'];
 $credits = '';
+$studentCapacity = '';
 $semesterInput = '';
 $selectedTerm = 'Autumn';
 $selectedYear = (string)date('y');
@@ -61,11 +66,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk_
     $chosenOrdinal = $semester ? semesterOrdinal($semester) : null;
     $currentOrdinal = semesterOrdinal($currentCode);
     $selectedIds = array_values(array_unique(array_filter(array_map('intval', $_POST['offered_course_ids'] ?? []), fn($id) => $id > 0)));
+    $postedCapacities = $_POST['offering_capacity'] ?? [];
+    if (!is_array($postedCapacities)) $postedCapacities = [];
+    $capacityMap = [];
+    foreach ($postedCapacities as $rawId => $rawCapacity) {
+        $id = filter_var($rawId, FILTER_VALIDATE_INT);
+        $capacity = filter_var($rawCapacity, FILTER_VALIDATE_INT);
+        if ($id && $capacity !== false && $capacity >= 1 && $capacity <= 10000) $capacityMap[(int)$id] = (int)$capacity;
+    }
 
     if (!hash_equals($csrfToken, $postedToken)) {
         $message = 'The form expired. Please refresh and try again.'; $messageType = 'error';
     } elseif ($semester === null || $chosenOrdinal === null || $chosenOrdinal <= $currentOrdinal) {
         $message = 'Choose an upcoming semester only. Current or past semesters cannot be selected.'; $messageType = 'error';
+    } elseif (array_diff($selectedIds, array_keys($capacityMap))) {
+        $message = 'Enter a valid student capacity for every selected course.'; $messageType = 'error';
     } else {
         try {
             $pdo->beginTransaction();
@@ -73,15 +88,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk_
             $allIds = array_map('intval', $allStmt->fetchAll(PDO::FETCH_COLUMN));
             $selectedIds = array_values(array_intersect($selectedIds, $allIds));
             $findOffering = $pdo->prepare("SELECT offering_id FROM course_offerings WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ? LIMIT 1");
-            $updateOffering = $pdo->prepare("UPDATE course_offerings SET is_muted = ? WHERE offering_id = ?");
-            $insertOffering = $pdo->prepare("INSERT INTO course_offerings (course_id, semester, is_muted) VALUES (?, ?, ?)");
+            $updateOffering = $pdo->prepare("UPDATE course_offerings SET is_muted = ?, student_capacity = COALESCE(?, student_capacity) WHERE offering_id = ?");
+            $insertOffering = $pdo->prepare("INSERT INTO course_offerings (course_id, semester, is_muted, student_capacity) VALUES (?, ?, ?, ?)");
             foreach ($allIds as $id) {
                 $isOffered = in_array($id, $selectedIds, true);
                 $mutedValue = $isOffered ? 'false' : 'true';
                 $findOffering->execute([$id, $semester]);
                 $offeringId = $findOffering->fetchColumn();
-                if ($offeringId) $updateOffering->execute([$mutedValue, (int)$offeringId]);
-                else $insertOffering->execute([$id, $semester, $mutedValue]);
+                if ($offeringId) $updateOffering->execute([$mutedValue, $capacityMap[$id] ?? null, (int)$offeringId]);
+                else $insertOffering->execute([$id, $semester, $mutedValue, $capacityMap[$id] ?? null]);
             }
             $pdo->commit();
             $_SESSION['admin_add_course_message'] = 'Semester ' . $semester . ' was set up. Selected courses are offered; unselected courses are muted.';
@@ -99,7 +114,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
     $courseCode = strtoupper(trim($_POST['course_code'] ?? ''));
     $courseName = trim($_POST['course_name'] ?? '');
     $department = trim($_POST['department'] ?? '');
+    $termNumber = trim($_POST['term_number'] ?? '');
+    $courseType = trim($_POST['course_type'] ?? '');
     $credits = trim($_POST['credits'] ?? '');
+    $studentCapacity = trim($_POST['student_capacity'] ?? '');
     $selectedTerm = trim($_POST['term'] ?? 'Autumn');
     $selectedYear = trim($_POST['year'] ?? date('y'));
     $semesterInput = $selectedTerm . ' ' . $selectedYear;
@@ -108,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
     if (!hash_equals($csrfToken, $postedToken)) {
         $message = 'The form expired. Please refresh the page and try again.';
         $messageType = 'error';
-    } elseif ($courseCode === '' || $courseName === '' || $department === '' || $credits === '' || $semester === null) {
+    } elseif ($courseCode === '' || $courseName === '' || $department === '' || $termNumber === '' || $courseType === '' || $credits === '' || $studentCapacity === '' || $semester === null) {
         $message = 'Please fill in all fields and choose a valid term and year.';
         $messageType = 'error';
     } elseif (!preg_match('/^[A-Z0-9][A-Z0-9_-]{1,19}$/', $courseCode)) {
@@ -117,29 +135,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
     } elseif (strlen($courseName) > 200 || strlen($department) > 150) {
         $message = 'Course name or department is too long.';
         $messageType = 'error';
+    } elseif (filter_var($termNumber, FILTER_VALIDATE_INT) === false || (int)$termNumber < 1 || (int)$termNumber > 6) {
+        $message = 'Choose an academic term from 1 to 6.';
+        $messageType = 'error';
+    } elseif (!in_array($courseType, ['Mandatory', 'Elective'], true)) {
+        $message = 'Choose Mandatory or Elective for the course type.';
+        $messageType = 'error';
     } elseif (!filter_var($credits, FILTER_VALIDATE_INT) || (int)$credits < 1 || (int)$credits > 60) {
         $message = 'Credits must be a whole number between 1 and 60.';
+        $messageType = 'error';
+    } elseif (filter_var($studentCapacity, FILTER_VALIDATE_INT) === false || (int)$studentCapacity < 1 || (int)$studentCapacity > 10000) {
+        $message = 'Course capacity must be a whole number between 1 and 10,000 students.';
         $messageType = 'error';
     } else {
         try {
             $pdo->beginTransaction();
 
             // A course code identifies one catalog course across semesters.
-            $findCourse = $pdo->prepare("SELECT course_id, course_name, department, credits FROM courses WHERE UPPER(TRIM(course_code)) = ? LIMIT 1 FOR UPDATE");
+            $findCourse = $pdo->prepare("SELECT course_id, course_name, credits FROM courses WHERE UPPER(TRIM(course_code)) = ? LIMIT 1 FOR UPDATE");
             $findCourse->execute([$courseCode]);
             $existingCourse = $findCourse->fetch(PDO::FETCH_ASSOC);
 
             if ($existingCourse) {
                 $sameDetails = trim((string)$existingCourse['course_name']) === $courseName
-                    && trim((string)$existingCourse['department']) === $department
                     && (int)$existingCourse['credits'] === (int)$credits;
                 if (!$sameDetails) {
                     throw new RuntimeException('This course code already exists with different course details. Please use the existing details or choose another course code.');
                 }
                 $courseId = (int)$existingCourse['course_id'];
+                $updateClassification = $pdo->prepare("UPDATE courses SET department = ?, term_number = ?, course_type = ? WHERE course_id = ?");
+                $updateClassification->execute([$department, (int)$termNumber, $courseType, $courseId]);
             } else {
-                $insertCourse = $pdo->prepare("INSERT INTO courses (course_code, course_name, department, credits) VALUES (?, ?, ?, ?) RETURNING course_id");
-                $insertCourse->execute([$courseCode, $courseName, $department, (int)$credits]);
+                $insertCourse = $pdo->prepare("INSERT INTO courses (course_code, course_name, department, credits, term_number, course_type) VALUES (?, ?, ?, ?, ?, ?) RETURNING course_id");
+                $insertCourse->execute([$courseCode, $courseName, $department, (int)$credits, (int)$termNumber, $courseType]);
                 $courseId = (int)$insertCourse->fetchColumn();
             }
 
@@ -150,8 +178,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
                 throw new RuntimeException('This course is already listed for ' . $semester . '.');
             }
 
-            $insertOffering = $pdo->prepare("INSERT INTO course_offerings (course_id, semester) VALUES (?, ?)");
-            $insertOffering->execute([$courseId, $semester]);
+            $insertOffering = $pdo->prepare("INSERT INTO course_offerings (course_id, semester, student_capacity) VALUES (?, ?, ?)");
+            $insertOffering->execute([$courseId, $semester, (int)$studentCapacity]);
 
             $pdo->commit();
             $_SESSION['admin_add_course_message'] = 'Course ' . $courseCode . ' added for ' . $semester . ' successfully.';
@@ -169,7 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
         }
     }
 }
-$bulkCourses = $pdo->query("SELECT course_id, course_code, course_name, department, credits FROM courses ORDER BY course_code")->fetchAll(PDO::FETCH_ASSOC);
+$bulkCourses = $pdo->query("SELECT c.course_id, c.course_code, c.course_name, c.department, c.credits, (SELECT co.student_capacity FROM course_offerings co WHERE co.course_id = c.course_id AND co.student_capacity IS NOT NULL ORDER BY co.offering_id DESC LIMIT 1) AS default_capacity FROM courses c ORDER BY c.course_code")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -182,13 +210,7 @@ $bulkCourses = $pdo->query("SELECT course_id, course_code, course_name, departme
 </style>
 </head>
 <body>
-<aside class="sidebar">
-    <h2>SDU Admin</h2>
-    <a class="nav" href="admin_dashboard.php">Dashboard</a>
-    <a class="nav active" href="admin-all-courses.php">All Courses</a>
-    <a class="nav" href="admin-change-requests.php">Change Requests</a>
-    <a class="nav" href="logout.php">Logout</a>
-</aside>
+<?php include __DIR__ . '/admin-sidebar.php'; ?>
 <main class="main">
     <header class="topbar">
         <div class="topbar-copy"><h1>Add Courses</h1><p>Welcome, <?= e($adminName) ?>. Add a course to the course catalog and select the semester it will be offered.</p></div>
@@ -199,7 +221,7 @@ $bulkCourses = $pdo->query("SELECT course_id, course_code, course_name, departme
 
     <section class="panel">
         <h2>Course Information</h2>
-        <p class="intro">Enter the course details and choose the term and year. The semester is saved using the official code format.</p>
+        <p class="intro">Enter the course details, academic classification, and the semester offering. Academic term parity is calculated automatically.</p>
         <form method="POST" action="admin-add-courses.php" autocomplete="off">
             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
             <div class="form-grid">
@@ -213,11 +235,39 @@ $bulkCourses = $pdo->query("SELECT course_id, course_code, course_name, departme
                 </div>
                 <div class="field">
                     <label for="department">Department</label>
-                    <input id="department" name="department" type="text" maxlength="150" required value="<?= e($department) ?>" placeholder="Enter department">
+                    <input id="department" name="department" type="text" list="departmentSuggestions" maxlength="150" required value="<?= e($department) ?>" placeholder="Enter or select a department">
+                    <datalist id="departmentSuggestions">
+                        <?php foreach ($departmentOptions as $departmentOption): ?>
+                            <option value="<?= e($departmentOption) ?>">
+                        <?php endforeach; ?>
+                    </datalist>
+                    <div class="hint">Start typing to see department suggestions, or enter another department.</div>
+                </div>
+                <div class="field">
+                    <label for="term_number">Academic Term</label>
+                    <select id="term_number" name="term_number" required>
+                        <option value="">Select term</option>
+                        <?php for ($academicTerm = 1; $academicTerm <= 6; $academicTerm++): ?>
+                            <option value="<?= $academicTerm ?>" <?= (string)$termNumber === (string)$academicTerm ? 'selected' : '' ?>>Term <?= $academicTerm ?></option>
+                        <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="course_type">Course Type</label>
+                    <select id="course_type" name="course_type" required>
+                        <option value="">Select type</option>
+                        <option value="Mandatory" <?= $courseType === 'Mandatory' ? 'selected' : '' ?>>Mandatory</option>
+                        <option value="Elective" <?= $courseType === 'Elective' ? 'selected' : '' ?>>Elective</option>
+                    </select>
                 </div>
                 <div class="field">
                     <label for="credits">Credits</label>
                     <input id="credits" name="credits" type="number" min="1" max="60" step="1" required value="<?= e($credits) ?>" placeholder="e.g. 5">
+                </div>
+                <div class="field">
+                    <label for="student_capacity">Course Capacity (Students)</label>
+                    <input id="student_capacity" name="student_capacity" type="number" min="1" max="10000" step="1" required value="<?= e($studentCapacity) ?>" placeholder="e.g. 80">
+                    <div class="hint">Expected number of students for this course offering.</div>
                 </div>
                 <div class="field">
                     <label for="term">Term</label>
@@ -256,7 +306,7 @@ $bulkCourses = $pdo->query("SELECT course_id, course_code, course_name, departme
    <div class="semester-preview" id="bulkSemesterPreview">Winter-E<?= e(date('y')) ?></div>
    <div class="bulk-list-tools"><strong><span id="bulkSelectedCount"><?= count($bulkCourses) ?></span> of <?= count($bulkCourses) ?> selected</strong><label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0"><input type="checkbox" id="bulkSelectAll" checked style="width:auto"> Select all</label></div>
    <div class="bulk-course-list" id="bulkCourseList">
-   <?php foreach ($bulkCourses as $bc): ?><label class="bulk-course"><input type="checkbox" name="offered_course_ids[]" value="<?= (int)$bc['course_id'] ?>" checked><span><strong><?= e($bc['course_code']) ?> — <?= e($bc['course_name']) ?></strong><small><?= e($bc['department'] ?? '') ?> · <?= e($bc['credits'] ?? '') ?> credits</small></span></label><?php endforeach; ?>
+   <?php foreach ($bulkCourses as $bc): ?><div class="bulk-course"><label style="display:flex;gap:10px;align-items:flex-start;margin:0;flex:1"><input type="checkbox" name="offered_course_ids[]" value="<?= (int)$bc['course_id'] ?>" checked><span><strong><?= e($bc['course_code']) ?> — <?= e($bc['course_name']) ?></strong><small><?= e($bc['department'] ?? '') ?> · <?= e($bc['credits'] ?? '') ?> credits</small></span></label><div style="width:115px;flex-shrink:0"><label class="hint" for="bulk-capacity-<?= (int)$bc['course_id'] ?>">Capacity</label><input id="bulk-capacity-<?= (int)$bc['course_id'] ?>" type="number" name="offering_capacity[<?= (int)$bc['course_id'] ?>]" min="1" max="10000" step="1" value="<?= e($bc['default_capacity'] ?? '') ?>" placeholder="Students" style="width:100%;padding:8px;border:1px solid #cbd5df;border-radius:6px"></div></div><?php endforeach; ?>
    </div>
    <p class="hint">Any unchecked course will be saved as muted for this new semester. Existing semesters are not changed.</p>
    <div class="actions"><button type="button" class="button secondary" onclick="closeBulkModal()">Cancel</button><button type="submit" class="button" id="bulkSubmit">Create Semester Offering</button></div>
@@ -273,6 +323,7 @@ bulkTerm.addEventListener('change',updateBulkPreview);bulkYear.addEventListener(
 const bulkChecks=[...document.querySelectorAll('#bulkCourseList input[type=checkbox]')], bulkAll=document.getElementById('bulkSelectAll');
 function updateBulkCount(){const n=bulkChecks.filter(c=>c.checked).length;document.getElementById('bulkSelectedCount').textContent=n;bulkAll.checked=n===bulkChecks.length;bulkAll.indeterminate=n>0&&n<bulkChecks.length;}
 bulkAll.addEventListener('change',()=>{bulkChecks.forEach(c=>c.checked=bulkAll.checked);updateBulkCount();});bulkChecks.forEach(c=>c.addEventListener('change',updateBulkCount));
+document.getElementById('bulkSemesterForm').addEventListener('submit',event=>{const missing=bulkChecks.filter(c=>c.checked&&!document.getElementById('bulk-capacity-'+c.value).value);if(missing.length){event.preventDefault();alert('Please enter a student capacity for each selected course.');document.getElementById('bulk-capacity-'+missing[0].value).focus();}});
 bulkModal.addEventListener('click',e=>{if(e.target===bulkModal)closeBulkModal();});updateBulkPreview();
 
 const termSelect = document.getElementById('term');

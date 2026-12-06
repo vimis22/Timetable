@@ -1,6 +1,7 @@
 
 <?php
-session_start();
+// Do not start the default session here.
+// The session name will be selected after we verify the user's role.
 
 // Database connection settings
 $host = "localhost";
@@ -41,11 +42,25 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $stmt->execute(["username" => $username]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($user && password_verify($password, $user["password_hash"])) {
+    if (
+        $user &&
+        in_array($user["role_name"], ["Admin", "Lecturer"], true) &&
+        password_verify($password, $user["password_hash"])
+    ) {
+
+        // Give Admin and Lecturer separate sessions in the same browser.
+        if ($user["role_name"] === "Admin") {
+            session_name("SDU_ADMIN_SESSION");
+        } else {
+            session_name("SDU_LECTURER_SESSION");
+        }
+
+        session_start();
         session_regenerate_id(true);
 
         $_SESSION["user_id"] = $user["user_id"];
         $_SESSION["username"] = $user["username"];
+        $_SESSION["full_name"] = $user["full_name"] ?? $user["username"];
         $_SESSION["role"] = $user["role_name"];
 
         if ($user["role_name"] === "Admin") {

@@ -3,7 +3,7 @@ $host = "localhost";
 $port = "5432";
 $dbname = "sdu_timetable";
 $user = "postgres";
-$password = "11110000";
+$password = getenv('DB_PASSWORD');
 
 try {
     $pdo = new PDO(

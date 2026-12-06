@@ -1,347 +1,111 @@
 <?php
+session_name("SDU_LECTURER_SESSION");
 session_start();
 require_once "db.php";
 
-$view = $_GET['view'] ?? 'all';
-
-if ($view === 'my') {
-    $sql = "SELECT
-                c.room_number,
-                c.building_name,
-                c.capacity,
-                c.projector_count,
-                c.seat_distribution,
-                c.video_conferencing,
-                c.has_whiteboard,
-                c.has_smartboard,
-                c.has_blackboard
-            FROM classrooms c
-            JOIN lecturer_classrooms lc
-                ON c.classroom_id = lc.classroom_id
-            WHERE lc.user_id = :user_id
-            ORDER BY c.room_number";
-
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute([
-        'user_id' => $_SESSION['user_id']
-    ]);
-} else {
-    $sql = "SELECT
-                room_number,
-                building_name,
-                capacity,
-                projector_count,
-                seat_distribution,
-                video_conferencing,
-                has_whiteboard,
-                has_smartboard,
-                has_blackboard
-            FROM classrooms
-            ORDER BY room_number";
-
-    $stmt = $pdo->query($sql);
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'Lecturer') {
+    header("Location: login.php");
+    exit;
 }
 
-$classrooms = $stmt->fetchAll(PDO::FETCH_ASSOC);
-?>
+$userId = (int)$_SESSION['user_id'];
+$days = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
+$slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
 
+$semesterStmt = $pdo->prepare("SELECT DISTINCT ca.semester
+    FROM public.classroom_allocations ca
+    JOIN public.classroom_requests cr ON cr.request_id = ca.request_id
+    WHERE cr.user_id = ? AND cr.status = 'Allocated'
+    ORDER BY ca.semester DESC");
+$semesterStmt->execute([$userId]);
+$semesters = $semesterStmt->fetchAll(PDO::FETCH_COLUMN);
+
+$selectedSemester = trim((string)($_GET['semester'] ?? ''));
+if ($selectedSemester === '' || !in_array($selectedSemester, $semesters, true)) {
+    $selectedSemester = $semesters[0] ?? '';
+}
+
+$allocations = [];
+if ($selectedSemester !== '') {
+    $stmt = $pdo->prepare("SELECT
+            ca.allocation_id,
+            ca.semester,
+            ca.day,
+            ca.slot,
+            c.course_code,
+            c.course_name,
+            cl.room_number,
+            cl.building_name,
+            cl.campus,
+            cl.capacity
+        FROM public.classroom_allocations ca
+        JOIN public.classroom_requests cr
+          ON cr.request_id = ca.request_id
+         AND cr.user_id = :user_id
+         AND cr.status = 'Allocated'
+        JOIN public.courses c ON c.course_id = ca.course_id
+        JOIN public.classrooms cl ON cl.classroom_id = ca.classroom_id
+        WHERE LOWER(ca.semester) = LOWER(:semester)
+        ORDER BY
+            CASE ca.day WHEN 'Monday' THEN 1 WHEN 'Tuesday' THEN 2 WHEN 'Wednesday' THEN 3
+                WHEN 'Thursday' THEN 4 WHEN 'Friday' THEN 5 ELSE 6 END,
+            CASE ca.slot WHEN 'morning' THEN 1 ELSE 2 END,
+            c.course_code");
+    $stmt->execute(['user_id' => $userId, 'semester' => $selectedSemester]);
+    $allocations = $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function h($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Classrooms | SDU Timetable</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: Arial, sans-serif;
-        }
-
-        body {
-            display: flex;
-            min-height: 100vh;
-            background: #f4f6f9;
-            color: #263238;
-        }
-
-        /* Sidebar */
-        .sidebar {
-            width: 240px;
-            background: #102a43;
-            color: white;
-            padding: 25px 15px;
-        }
-
-        .logo {
-            font-size: 22px;
-            font-weight: bold;
-            margin-bottom: 35px;
-            padding-left: 10px;
-        }
-
-        .sidebar a {
-            display: block;
-            color: #d9e2ec;
-            text-decoration: none;
-            padding: 14px 15px;
-            margin-bottom: 8px;
-            border-radius: 8px;
-        }
-
-        .sidebar a:hover,
-        .sidebar a.active {
-            background: #243f5b;
-            color: white;
-        }
-
-        /* Main content */
-        .main-content {
-            flex: 1;
-            padding: 35px;
-        }
-
-        .page-header {
-            margin-bottom: 30px;
-        }
-
-        .page-header h1 {
-            font-size: 28px;
-            margin-bottom: 8px;
-        }
-
-        .page-header p {
-            color: #627d98;
-        }
-
-        .classroom-filter {
-            background: white;
-            padding: 20px;
-            border-radius: 10px;
-            margin-bottom: 25px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-        }
-
-        .classroom-filter label {
-            display: block;
-            font-weight: bold;
-            margin-bottom: 10px;
-        }
-
-        .classroom-filter select {
-            width: 260px;
-            max-width: 100%;
-            padding: 12px;
-            border: 1px solid #cbd2d9;
-            border-radius: 6px;
-            background: white;
-            font-size: 15px;
-        }
-
-        .classroom-list {
-            background: white;
-            padding: 25px;
-            border-radius: 10px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-        }
-
-        .classroom-list h2 {
-            font-size: 20px;
-            margin-bottom: 15px;
-        }
-
-        .empty-message {
-            color: #627d98;
-            padding: 20px 0;
-        }
-
-        @media (max-width: 700px) {
-            body {
-                flex-direction: column;
-            }
-
-            .sidebar {
-                width: 100%;
-            }
-
-            .main-content {
-                padding: 20px;
-            }
-        }
-
-        .table-container {
-    width: 100%;
-    overflow-x: auto;
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 15px;
-}
-
-th,
-td {
-    padding: 14px;
-    text-align: left;
-    border-bottom: 1px solid #e1e8ed;
-    white-space: nowrap;
-}
-
-th {
-    background: #f0f4f8;
-    color: #334e68;
-    font-size: 14px;
-}
-
-td {
-    font-size: 14px;
-}
-
-.empty-message {
-    color: #627d98;
-    padding: 20px;
-}
-
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Classrooms | SDU</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#14212b}.app{display:flex;min-height:100vh}
+.logo small{display:block;font-size:12px;font-weight:normal;margin-top:5px}
+.nav{display:block;padding:13px 10px;margin:8px 0;border-radius:8px;color:white;text-decoration:none}.nav.active,.nav:hover{background:#087783}.logout{margin-top:45px}
+header{background:white;padding:25px 30px;border-bottom:1px solid #dce6eb}header h1{margin:0 0 8px;font-size:26px}.muted{color:#60727c;font-size:14px;line-height:1.5}.content{padding:25px;max-width:1200px;margin:auto}
+.panel{background:white;border-radius:12px;padding:22px;margin-bottom:22px;box-shadow:0 3px 12px #18384412}.panel h2{margin-top:0}.field{max-width:360px;margin:15px 0}label{display:block;font-weight:bold;margin-bottom:7px}select{width:100%;padding:11px;border:1px solid #ccd8df;border-radius:7px;background:white;font-size:15px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:13px 9px;border-bottom:1px solid #e3eaee;vertical-align:middle}th{background:#00636e;color:white}.course-code{font-weight:bold;color:#00545e}.course-name{display:block;margin-top:5px;color:#60727c;font-size:13px}.status{color:#60727c;font-size:13px}
+.empty-message{padding:20px;background:#edf7f8;border-radius:8px;color:#24434b;line-height:1.6}
+@media(max-width:700px){.content{padding:12px}header{padding:18px}.panel{padding:13px}table{font-size:12px}th,td{padding:8px 4px}.nav{font-size:13px}}
+</style>
+    <link rel="stylesheet" href="lecturer-sidebar.css">
 </head>
-
 <body>
-
-    <!-- Lecturer Sidebar -->
-    <!-- Lecturer Sidebar -->
-<aside class="sidebar">
-    <div class="logo">SDU Timetable</div>
-
-    <nav>
-        <a href="my-courses.php">
-            My Courses
-        </a>
-
-        <a href="lecturer-classrooms.php" class="active">
-            Classrooms
-        </a>
-
-        <a href="lecturer-timetable.php">
-            Timetable
-        </a>
-
-        <a href="my-requests.php">
-            My Request
-        </a>
-
-        <a href="lecturer-profile.php">
-            Profile
-        </a>
-    </nav>
-</aside>
-
-    <!-- Main Page -->
-    <main class="main-content">
-
-        <header class="page-header">
-            <h1>Classrooms</h1>
-            <p>View classroom information and facilities.</p>
-        </header>
-
-        <!-- Classroom Dropdown -->
-        <section class="classroom-filter">
-            <label for="classroomType">Select Classroom</label>
-
-            <select id="classroomType" onchange="changeClassroomView()">
-    <option value="all" <?= $view === 'all' ? 'selected' : '' ?>>
-        All Classrooms
-    </option>
-    <option value="my" <?= $view === 'my' ? 'selected' : '' ?>>
-        My Classroom
-    </option>
-</select>
-        </section>
-
-        <!-- Classroom Information -->
-        <section class="classroom-list">
-    <h2 id="listTitle">All Classrooms</h2>
-
-    <div class="table-container">
-        <table>
-            <thead>
-                <tr>
-                    <th>Room</th>
-                    <th>Building</th>
-                    <th>Capacity</th>
-                    <th>Projectors</th>
-                    <th>Seat Layout</th>
-                    <th>Video Conferencing</th>
-                    <th>Board Equipment</th>
-                </tr>
-            </thead>
-
-            <tbody id="classroomTableBody">
-                <?php foreach ($classrooms as $room): ?>
-    <tr>
-        <td>
-            <?= htmlspecialchars($room['room_number']) ?>
-        </td>
-
-        <td>
-            <?= htmlspecialchars($room['building_name']) ?>
-        </td>
-
-        <td>
-            <?= htmlspecialchars($room['capacity']) ?>
-        </td>
-
-        <td>
-            <?= htmlspecialchars($room['projector_count'] ?? 'Not set') ?>
-        </td>
-
-        <td>
-    <?= $room['seat_distribution'] === null
-        ? 'Not set'
-        : $room['seat_distribution'] . ' column(s)' ?>
-</td>
-
-        <td>
-            <?= $room['video_conferencing'] === null
-                ? 'Not set'
-                : ($room['video_conferencing'] ? 'Yes' : 'No') ?>
-        </td>
-        <td>
-    <?php
-    $boards = [];
-
-    if ($room['has_whiteboard']) {
-        $boards[] = 'Whiteboard';
-    }
-
-    if ($room['has_smartboard']) {
-        $boards[] = 'Smartboard';
-    }
-
-    if ($room['has_blackboard']) {
-        $boards[] = 'Blackboard';
-    }
-
-    echo $boards ? htmlspecialchars(implode(', ', $boards)) : 'Not set';
-    ?>
-</td>
-    </tr>
-<?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
+<div class="app">
+<?php include __DIR__ . '/lecturer-sidebar.php'; ?>
+<main class="main">
+<header><h1>My Classrooms</h1><div class="muted">Classrooms and times allocated to your courses by Admin.</div></header>
+<div class="content">
+<section class="panel">
+<h2>Allocated Classrooms</h2>
+<form method="GET" action="lecturer-classrooms.php"><div class="field"><label for="semester">Semester</label>
+<select name="semester" id="semester" onchange="this.form.submit()">
+<?php if (!$semesters): ?><option value="">No allocated semesters</option>
+<?php else: foreach ($semesters as $semester): ?><option value="<?= h($semester) ?>" <?= $semester === $selectedSemester ? 'selected' : '' ?>><?= h($semester) ?></option><?php endforeach; endif; ?>
+</select></div></form>
+<div class="table-wrap"><table><thead><tr><th>Course</th><th>Classroom</th><th>Building / Campus</th><th>Capacity</th><th>Day</th><th>Time</th></tr></thead><tbody>
+<?php if (!$allocations): ?><tr><td colspan="6"><div class="empty-message">No classrooms have been allocated to your courses for this semester yet.</div></td></tr>
+<?php else: foreach ($allocations as $allocation): ?>
+<tr>
+<td><span class="course-code"><?= h($allocation['course_code']) ?></span><span class="course-name"><?= h($allocation['course_name']) ?></span></td>
+<td><?= h($allocation['room_number']) ?></td>
+<td><?= h(trim(($allocation['building_name'] ?? '') . (($allocation['campus'] ?? '') !== '' ? ' / ' . $allocation['campus'] : ''))) ?></td>
+<td><?= h($allocation['capacity']) ?> students</td>
+<td><?= h($allocation['day']) ?></td>
+<td><?= h($slotLabels[$allocation['slot']] ?? $allocation['slot']) ?></td>
+</tr>
+<?php endforeach; endif; ?>
+</tbody></table></div>
 </section>
-
-    </main>
-
-    <script>
-function changeClassroomView() {
-    const selectedView = document.getElementById("classroomType").value;
-    window.location.href = "lecturer-classrooms.php?view=" + selectedView;
-}
-</script>
-
+</div>
+</main>
+</div>
 </body>
 </html>

@@ -1,6 +1,9 @@
 <?php
+session_name("SDU_LECTURER_SESSION");
 session_start();
 require_once "db.php";
+
+date_default_timezone_set('Europe/Copenhagen');
 
 /* Only logged-in lecturers can access this page */
 if (
@@ -57,6 +60,23 @@ $checkSubmitted = $pdo->prepare("
 $checkSubmitted->execute([$userId, $courseId, $semester]);
 $alreadySubmitted = (bool)$checkSubmitted->fetchColumn();
 
+/* Load the administrator's requirements deadline (shared by all lecturers) */
+$deadlineStmt = $pdo->prepare("
+    SELECT setting_value
+    FROM system_settings
+    WHERE setting_key = 'requirements_deadline'
+");
+$deadlineStmt->execute();
+$deadline = $deadlineStmt->fetchColumn();
+
+$deadlineTimestamp = $deadline ? strtotime((string)$deadline) : false;
+$deadlinePassed = $deadlineTimestamp !== false && time() > $deadlineTimestamp;
+
+$deadlineText = '';
+if ($deadlineTimestamp !== false) {
+    $deadlineText = date('d M Y, H:i', $deadlineTimestamp);
+}
+
 /* Get available building names */
 $buildingStmt = $pdo->query("
     SELECT DISTINCT building_name
@@ -76,6 +96,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
        FIRST-TIME REQUIREMENTS SUBMISSION
        ========================================= */
     if ($action === 'save_requirements') {
+
+        if ($deadlinePassed) {
+            $message = "The course requirements deadline has passed. Please contact the administrator.";
+            $messageType = 'error';
+        } else {
 
         /*
          * Server-side lock.
@@ -317,6 +342,105 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         }
+        }
+    }
+
+    /* =========================================
+       SUBMIT CLASSROOM REQUEST
+       ========================================= */
+    elseif ($action === 'submit_classroom_request') {
+
+        $requirementStmt = $pdo->prepare("
+            SELECT requirement_id, preferred_times
+            FROM course_requirements
+            WHERE user_id = ?
+              AND course_id = ?
+              AND semester = ?
+            LIMIT 1
+        ");
+        $requirementStmt->execute([$userId, $courseId, $semester]);
+        $savedRequirement = $requirementStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$savedRequirement) {
+            $message = "Please submit your course requirements before submitting a classroom request.";
+            $messageType = 'error';
+        } else {
+            $savedPreferredTimes = json_decode(
+                $savedRequirement['preferred_times'] ?? '[]',
+                true
+            );
+
+            $allowedDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+            $allowedSlots = ['morning', 'afternoon'];
+            $validTimes = [];
+
+            if (is_array($savedPreferredTimes)) {
+                foreach ($savedPreferredTimes as $time) {
+                    if (
+                        is_array($time) &&
+                        in_array($time['day'] ?? '', $allowedDays, true) &&
+                        in_array($time['slot'] ?? '', $allowedSlots, true)
+                    ) {
+                        $validTimes[$time['day'] . '|' . $time['slot']] = [
+                            'day' => $time['day'],
+                            'slot' => $time['slot']
+                        ];
+                    }
+                }
+            }
+
+            if (count($validTimes) !== 3) {
+                $message = "Your saved requirements do not contain exactly three valid preferred times. Please contact the administrator.";
+                $messageType = 'error';
+            } else {
+                try {
+                    $existingRequestStmt = $pdo->prepare("
+                        SELECT request_id
+                        FROM classroom_requests
+                        WHERE requirement_id = ?
+                        LIMIT 1
+                    ");
+                    $existingRequestStmt->execute([
+                        (int)$savedRequirement['requirement_id']
+                    ]);
+
+                    if ($existingRequestStmt->fetchColumn()) {
+                        $message = "You have already submitted a classroom request for this course and semester.";
+                        $messageType = 'error';
+                    } else {
+                        $submitRequest = $pdo->prepare("
+                            INSERT INTO classroom_requests (
+                                requirement_id,
+                                user_id,
+                                course_id,
+                                semester,
+                                preferred_times,
+                                status
+                            )
+                            VALUES (?, ?, ?, ?, ?::jsonb, 'Pending')
+                        ");
+
+                        $submitRequest->execute([
+                            (int)$savedRequirement['requirement_id'],
+                            $userId,
+                            $courseId,
+                            $semester,
+                            json_encode(array_values($validTimes))
+                        ]);
+
+                        $message = "Your classroom request has been submitted to the administrator.";
+                        $messageType = 'success';
+                    }
+                } catch (PDOException $ex) {
+                    if ($ex->getCode() === '23505') {
+                        $message = "A classroom request has already been submitted for these requirements.";
+                    } else {
+                        $message = "We could not submit your classroom request. Please try again or contact the administrator.";
+                    }
+                    $messageType = 'error';
+                }
+            }
+        }
     }
 
     /* =========================================
@@ -472,22 +596,39 @@ $stmt = $pdo->prepare("
 $stmt->execute([$userId, $courseId, $semester]);
 $requirements = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
-/* Load administrator's deadline */
-$deadlineStmt = $pdo->prepare("
-    SELECT setting_value
-    FROM system_settings
-    WHERE setting_key = 'requirements_deadline'
-");
-$deadlineStmt->execute();
-$deadline = $deadlineStmt->fetchColumn();
+/* Load classroom request status and final allocation, if one exists */
+$classroomRequest = null;
+$classroomAllocation = null;
 
-$deadlineText = '';
+if (!empty($requirements['requirement_id'])) {
+    $classroomRequestStmt = $pdo->prepare("
+        SELECT request_id, status, submitted_at
+        FROM classroom_requests
+        WHERE requirement_id = ?
+        LIMIT 1
+    ");
+    $classroomRequestStmt->execute([
+        (int)$requirements['requirement_id']
+    ]);
+    $classroomRequest = $classroomRequestStmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
-if ($deadline) {
-    $timestamp = strtotime($deadline);
-
-    if ($timestamp !== false) {
-        $deadlineText = date('d M Y, H:i', $timestamp);
+    if ($classroomRequest) {
+        $classroomAllocationStmt = $pdo->prepare("
+            SELECT
+                ca.day,
+                ca.slot,
+                ca.semester,
+                cl.room_number,
+                cl.building_name
+            FROM classroom_allocations ca
+            JOIN classrooms cl ON cl.classroom_id = ca.classroom_id
+            WHERE ca.request_id = ?
+            LIMIT 1
+        ");
+        $classroomAllocationStmt->execute([
+            (int)$classroomRequest['request_id']
+        ]);
+        $classroomAllocation = $classroomAllocationStmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 }
 
@@ -539,42 +680,15 @@ $equipmentOptions = [
             color: #263746;
         }
 
-        .sidebar {
-            position: fixed;
-            left: 0;
-            top: 0;
-            width: 210px;
-            height: 100vh;
-            background: #087e8b;
-            color: white;
-            padding: 25px 15px;
-        }
+        
 
-        .logo {
-            font-size: 25px;
-            font-weight: bold;
-            margin-bottom: 35px;
-            padding-left: 10px;
-        }
+        
 
-        .sidebar a {
-            display: block;
-            color: white;
-            text-decoration: none;
-            padding: 13px 12px;
-            border-radius: 6px;
-            margin-bottom: 7px;
-        }
+        
 
-        .sidebar a:hover,
-        .sidebar a.active {
-            background: rgba(255,255,255,0.18);
-        }
+        
 
-        .main {
-            margin-left: 210px;
-            padding: 30px;
-        }
+        
 
         .topbar {
             background: white;
@@ -868,20 +982,11 @@ $equipmentOptions = [
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
-            .sidebar {
-                position: relative;
-                width: 100%;
-                height: auto;
-            }
+            
 
-            .sidebar a {
-                display: inline-block;
-            }
+            
 
-            .main {
-                margin-left: 0;
-                padding: 15px;
-            }
+            
 
             .equipment-grid {
                 grid-template-columns: 1fr;
@@ -899,31 +1004,16 @@ $equipmentOptions = [
                 flex-direction: column;
             }
         }
-    </style>
+    
+.deadline-open{color:#176b3a;font-weight:700}
+.deadline-closed{color:#b42318;font-weight:700}
+</style>
+    <link rel="stylesheet" href="lecturer-sidebar.css">
 </head>
 
 <body>
 
-<aside class="sidebar">
-    <div class="logo">
-        SDU
-        <small style="display:block;font-size:13px;font-weight:normal;">
-            Syddansk Universitet
-        </small>
-    </div>
-
-    <a href="my-courses.php">My Courses</a>
-
-    <a href="course-requirements.php?course_id=<?= e($courseId) ?>&semester=<?= urlencode($semester) ?>"
-       class="active">
-        Course Requirements
-    </a>
-
-    <a href="lecturer-classrooms.php">Classrooms</a>
-    <a href="my-requests.php">My Requests</a>
-    <a href="teacher_dashboard.php">Dashboard</a>
-    <a href="logout.php">Logout</a>
-</aside>
+<?php include __DIR__ . '/lecturer-sidebar.php'; ?>
 
 <main class="main">
 
@@ -944,6 +1034,11 @@ $equipmentOptions = [
 
         <?php if ($deadlineText !== ''): ?>
             <?= e($deadlineText) ?>
+            <?php if ($deadlinePassed): ?>
+                <span class="deadline-closed"> — Deadline passed</span>
+            <?php else: ?>
+                <span class="deadline-open"> — Submission is open</span>
+            <?php endif; ?>
         <?php else: ?>
             The administrator has not set the deadline yet.
         <?php endif; ?>
@@ -980,6 +1075,57 @@ $equipmentOptions = [
                     id="openRequestModal">
                 Request Changes
             </button>
+
+            <hr style="margin:22px 0;border:0;border-top:1px solid #fed7aa;">
+
+            <h2>Classroom Request</h2>
+
+            <?php if (!$classroomRequest): ?>
+                <p>
+                    Your saved classroom requirements and three preferred teaching times
+                    are ready to be sent to the administrator for classroom allocation.
+                </p>
+
+                <form method="POST"
+                      action="course-requirements.php?course_id=<?= e($courseId) ?>&semester=<?= urlencode($semester) ?>"
+                      onsubmit="return confirm('Submit your saved classroom requirements and preferred times to the administrator?');">
+                    <input type="hidden" name="action" value="submit_classroom_request">
+                    <button type="submit" class="btn btn-primary">
+                        Submit Classroom Request
+                    </button>
+                </form>
+            <?php else: ?>
+                <p>
+                    <strong>Request status:</strong>
+                    <?= e($classroomRequest['status']) ?>
+                </p>
+
+                <?php if ($classroomAllocation): ?>
+                    <p>
+                        <strong>Allocated classroom:</strong>
+                        <?= e($classroomAllocation['building_name']) ?> —
+                        <?= e($classroomAllocation['room_number']) ?>
+                    </p>
+                    <p>
+                        <strong>Allocated time:</strong>
+                        <?= e($classroomAllocation['day']) ?>,
+                        <?= e(ucfirst($classroomAllocation['slot'])) ?>
+                        (<?= $classroomAllocation['slot'] === 'morning' ? '08:00–12:00' : '12:00–16:00' ?>)
+                    </p>
+                <?php elseif (($classroomRequest['status'] ?? '') === 'Rejected'): ?>
+                    <p>The administrator has rejected this classroom request. Please contact the administrator for next steps.</p>
+                <?php else: ?>
+                    <p>Your request is waiting for the administrator to review and allocate a classroom.</p>
+                <?php endif; ?>
+            <?php endif; ?>
+        </section>
+
+    <?php elseif ($deadlinePassed): ?>
+
+        <section class="locked-box">
+            <h2>Submission Deadline Passed</h2>
+            <p>The deadline for submitting course requirements was <strong><?= e($deadlineText) ?></strong>.</p>
+            <p>You can no longer submit or change requirements for this course. Please contact the administrator.</p>
         </section>
 
     <?php else: ?>

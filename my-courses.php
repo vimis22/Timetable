@@ -1,4 +1,5 @@
 <?php
+session_name("SDU_LECTURER_SESSION");
 session_start();
 require_once "db.php";
 
@@ -23,8 +24,10 @@ if (!in_array($selectedSemester, $semesters, true)) {
 /* Load assigned courses and any requirements already submitted */
 $courses = [];
 if ($selectedSemester !== '') {
-    $courseStmt = $pdo->prepare("\n        SELECT c.course_id, c.course_code, c.course_name, c.department, c.credits,
+    $courseStmt = $pdo->prepare("
+        SELECT c.course_id, c.course_code, c.course_name, c.department, c.credits,
                lc.semester,
+               co.student_capacity AS course_capacity,
                cr.requirement_id,
                cr.preferred_times,
                cr.classroom_type,
@@ -33,16 +36,44 @@ if ($selectedSemester !== '') {
                cr.equipment_quantities,
                cr.preferred_building,
                cr.seat_columns,
-               cr.special_requirements
+               cr.special_requirements,
+               alloc.schedule_text,
+               alloc.classroom_text
         FROM lecturer_courses lc
         JOIN courses c ON c.course_id = lc.course_id
+        LEFT JOIN course_offerings co
+          ON co.course_id = lc.course_id
+         AND LOWER(co.semester) = LOWER(lc.semester)
         LEFT JOIN course_requirements cr
           ON cr.user_id = lc.user_id
          AND cr.course_id = lc.course_id
-         AND cr.semester = lc.semester
+         AND LOWER(cr.semester) = LOWER(lc.semester)
+        LEFT JOIN LATERAL (
+            SELECT
+                string_agg(x.schedule_label, ' | ' ORDER BY x.day_order, x.slot_order) AS schedule_text,
+                string_agg(x.room_label, ' | ' ORDER BY x.day_order, x.slot_order) AS classroom_text
+            FROM (
+                SELECT DISTINCT
+                    ca.day,
+                    CASE ca.day WHEN 'Monday' THEN 1 WHEN 'Tuesday' THEN 2 WHEN 'Wednesday' THEN 3
+                        WHEN 'Thursday' THEN 4 WHEN 'Friday' THEN 5 ELSE 6 END AS day_order,
+                    CASE ca.slot WHEN 'morning' THEN 1 ELSE 2 END AS slot_order,
+                    ca.day || ' ' || CASE ca.slot WHEN 'morning' THEN '08:00–12:00' ELSE '12:00–16:00' END AS schedule_label,
+                    cl.room_number || CASE WHEN COALESCE(cl.building_name,'') <> '' THEN ' (' || cl.building_name || ')' ELSE '' END AS room_label
+                FROM classroom_allocations ca
+                JOIN classroom_requests cra
+                  ON cra.request_id = ca.request_id
+                 AND cra.user_id = lc.user_id
+                 AND cra.status = 'Allocated'
+                JOIN classrooms cl ON cl.classroom_id = ca.classroom_id
+                WHERE ca.course_id = lc.course_id
+                  AND LOWER(ca.semester) = LOWER(lc.semester)
+            ) x
+        ) alloc ON TRUE
         WHERE lc.user_id = :user_id
-          AND lc.semester = :semester
-        ORDER BY c.course_code\n    ");
+          AND LOWER(lc.semester) = LOWER(:semester)
+        ORDER BY c.course_code
+    ");
     $courseStmt->execute(['user_id' => $userId, 'semester' => $selectedSemester]);
     $courses = $courseStmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -80,11 +111,10 @@ $slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>My Courses | SDU</title>
+<link rel="stylesheet" href="lecturer-sidebar.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#14212b}.app{display:flex;min-height:100vh}
-.sidebar{background:#004b55;color:white;width:210px;padding:25px 15px;flex-shrink:0}.logo{font-size:24px;font-weight:bold;margin:10px 5px 45px}.logo small{display:block;font-size:12px;font-weight:normal;margin-top:5px}
-.nav{display:block;padding:13px 10px;margin:8px 0;border-radius:8px;color:white;text-decoration:none;cursor:pointer}.nav.active,.nav:hover{background:#087783}.logout{margin-top:45px}
-.main{flex:1;min-width:0}header{background:white;padding:25px 30px;border-bottom:1px solid #dce6eb}header h1{margin:0 0 8px;font-size:26px}.muted{color:#60727c;font-size:14px}.content{padding:25px;max-width:1200px;margin:auto}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#14212b}
+.main{min-width:0}header{background:white;padding:25px 30px;border-bottom:1px solid #dce6eb}header h1{margin:0 0 8px;font-size:26px}.muted{color:#60727c;font-size:14px}.content{padding:25px;max-width:1200px;margin:auto}
 .panel{background:white;border-radius:12px;padding:22px;margin-bottom:22px;box-shadow:0 3px 12px #18384412}.panel h2{margin-top:0}.semester-bar{max-width:360px;margin:15px 0}.field{margin:16px 0}label{display:block;font-weight:bold;margin-bottom:7px}select{width:100%;padding:11px;border:1px solid #ccd8df;border-radius:7px;background:white;font-size:15px}
 .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:13px 9px;border-bottom:1px solid #e3eaee;vertical-align:middle}th{background:#00636e;color:white}.course-code{font-weight:bold;color:#00545e}.course-name{display:block;margin-top:5px;color:#60727c;font-size:13px}
 .button{display:inline-block;background:#00545e;color:white;border:0;padding:11px 15px;border-radius:7px;cursor:pointer;font-weight:bold;font-size:13px;text-decoration:none;white-space:nowrap}.button:hover{background:#087b87}.button.secondary{background:white;color:#00545e;border:1px solid #087b87}.button.secondary:hover{background:#e3f5f5}
@@ -98,18 +128,9 @@ $slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
 </style>
 </head>
 <body>
-<div class="app">
-<aside class="sidebar">
-<div class="logo">◆ SDU<small>Syddansk Universitet</small></div>
-<a class="nav active" href="my-courses.php">▣ My Courses</a>
-<a class="nav" href="<?= e($requirementsLink) ?>">☷ Course Requirements</a>
-<a class="nav" href="lecturer-classrooms.php">⌂ Classrooms</a>
-<a class="nav" href="teacher_dashboard.php">▦ Dashboard</a>
-<a class="nav" href="my-requests.php">▤ My Requests</a>
-<a class="nav logout" href="logout.php">⇥ Logout</a>
-</aside>
+<?php include "lecturer-sidebar.php"; ?>
 <main class="main">
-<header><h1>Teacher Dashboard</h1><div class="muted">My Allocated Courses</div></header>
+<header><h1>My Courses</h1><div class="muted">My Allocated Courses</div></header>
 <div class="content">
 <section class="panel">
 <h2>My Allocated Courses</h2>
@@ -118,12 +139,12 @@ $slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
 <?php if (empty($semesters)): ?><option value="">No assigned semesters</option>
 <?php else: foreach ($semesters as $semester): ?><option value="<?= e($semester) ?>" <?= $semester === $selectedSemester ? 'selected' : '' ?>><?= e($semester) ?></option><?php endforeach; endif; ?>
 </select></div></form>
-<p class="muted">Classes run in fixed four-hour sessions: 08:00–12:00 or 12:00–16:00. Schedules will appear here once they are added to the system.</p>
-<div class="table-wrap"><table><thead><tr><th>Course</th><th>Schedule</th><th>Students</th><th>Classroom</th><th>Action</th></tr></thead><tbody>
+<p class="muted">Classroom and schedule details appear here after Admin allocates a classroom and time to your course.</p>
+<div class="table-wrap"><table><thead><tr><th>Course</th><th>Schedule</th><th>Course Capacity</th><th>Classroom</th><th>Action</th></tr></thead><tbody>
 <?php if (empty($courses)): ?><tr><td colspan="5"><div class="empty-message">No courses are assigned to you for this semester.</div></td></tr>
 <?php else: foreach ($courses as $course): $hasRequirements = !empty($course['requirement_id']); ?>
 <tr><td><span class="course-code"><?= e($course['course_code']) ?></span><span class="course-name"><?= e($course['course_name']) ?></span></td>
-<td><span class="status">Not scheduled</span></td><td><span class="status">Not recorded</span></td><td><span class="status">Not assigned</span></td>
+<td><?= !empty($course['schedule_text']) ? e($course['schedule_text']) : '<span class="status">Not scheduled</span>' ?></td><td><?= !empty($course['course_capacity']) ? e($course['course_capacity']) . ' students' : '<span class="status">Not set by Admin</span>' ?></td><td><?= !empty($course['classroom_text']) ? e($course['classroom_text']) : '<span class="status">Not assigned</span>' ?></td>
 <td><?php if (!$hasRequirements): ?><a class="button" href="course-requirements.php?course_id=<?= urlencode((string)$course['course_id']) ?>&amp;semester=<?= urlencode((string)$course['semester']) ?>">Set Requirements</a>
 <?php else: ?><button type="button" class="button secondary see-requirements" data-modal="requirements-<?= (int)$course['course_id'] ?>-<?= e(rawurlencode((string)$course['semester'])) ?>">See Requirements</button><?php endif; ?></td></tr>
 <?php endforeach; endif; ?>
@@ -132,7 +153,6 @@ $slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
 <div class="grid"><div class="summary-card"><h2><?= count($courses) ?></h2>My Courses</div><div class="summary-card"><h2>—</h2>Total Students<p class="muted">Student enrollment data is not connected yet.</p></div><div class="summary-card"><h2>—</h2>Class Sessions / Week<p class="muted">Course schedules are not recorded yet.</p></div></div>
 </div>
 </main>
-</div>
 
 <?php foreach ($courses as $course): if (empty($course['requirement_id'])) continue;
     $times = decodeJsonValue($course['preferred_times'] ?? null, []);
