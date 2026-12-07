@@ -1,0 +1,47 @@
+/* Shared lecturer sidebar */
+:root { --lecturer-sidebar-width: 250px; }
+.lecturer-sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 1100;
+    width: var(--lecturer-sidebar-width); height: 100vh;
+    display: flex; flex-direction: column; overflow-y: auto;
+    padding: 24px 16px; color: #fff; background: #004b55;
+    box-shadow: 3px 0 16px rgba(15, 40, 50, .10);
+}
+.lecturer-brand {
+    display: flex; align-items: center; gap: 11px; padding: 4px 8px 26px;
+    color: #fff; text-decoration: none;
+}
+.lecturer-brand-mark { font-size: 24px; color: #7ed4d3; }
+.lecturer-brand strong { display: block; font-size: 24px; letter-spacing: .3px; }
+.lecturer-brand small { display: block; margin-top: 3px; font-size: 10px; opacity: .8; }
+.lecturer-nav-label { padding: 12px 10px 8px; color: #b9d5d8; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; }
+.lecturer-nav { display: grid; gap: 5px; }
+.lecturer-nav-link {
+    display: flex; align-items: center; gap: 12px; min-height: 46px;
+    padding: 11px 12px; border-radius: 8px; color: #f4fbfc;
+    text-decoration: none; font-size: 14px; font-weight: 600;
+    transition: background .15s ease, color .15s ease;
+}
+.lecturer-nav-link:hover, .lecturer-nav-link.active { background: #087783; color: #fff; }
+.lecturer-nav-link.active { box-shadow: inset 3px 0 #8ce0d9; }
+.lecturer-nav-icon { width: 20px; text-align: center; font-size: 18px; }
+.lecturer-logout { margin-top: auto; border-top: 1px solid rgba(255,255,255,.18); border-radius: 0 0 8px 8px; padding-top: 18px; }
+.main { margin-left: var(--lecturer-sidebar-width) !important; min-width: 0; }
+.lecturer-menu-toggle, .lecturer-sidebar-backdrop { display: none; }
+
+@media (max-width: 760px) {
+    .lecturer-sidebar { width: min(290px, 84vw); transform: translateX(-105%); transition: transform .22s ease; }
+    .lecturer-sidebar.is-open { transform: translateX(0); }
+    .main { margin-left: 0 !important; padding-top: 66px !important; }
+    .lecturer-menu-toggle {
+        display: inline-flex; position: fixed; z-index: 1200; top: 12px; left: 12px;
+        align-items: center; gap: 8px; border: 0; border-radius: 8px;
+        padding: 10px 13px; color: #fff; background: #004b55;
+        font: 600 14px Arial, sans-serif; cursor: pointer; box-shadow: 0 2px 8px #0002;
+    }
+    .lecturer-sidebar-backdrop:not([hidden]) {
+        display: block; position: fixed; inset: 0; z-index: 1090;
+        background: rgba(8, 24, 32, .48);
+    }
+    body.lecturer-menu-open { overflow: hidden; }
+}
