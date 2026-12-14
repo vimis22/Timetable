@@ -1,0 +1,7 @@
+# Front controller: every page URL (e.g. my-courses.php) is handled by index.php.
+# Real files (assets/...) are served directly. Requires Apache mod_rewrite.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^[A-Za-z0-9_-]+\.php$ index.php [L,QSA]
+</IfModule>

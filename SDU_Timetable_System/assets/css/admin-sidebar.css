@@ -1,0 +1,18 @@
+/* Shared Admin Dashboard sidebar styling */
+.sidebar{width:240px;height:100vh;position:fixed;top:0;left:0;background:#183153;color:white;padding:25px 15px;overflow-y:auto;z-index:1000}
+.sidebar h2{font-size:20px;margin:0 0 30px;text-align:center;color:#fff}
+.sidebar .nav{display:block;padding:13px 15px;margin-bottom:8px;color:white;text-decoration:none;border-radius:6px;font:inherit}
+.sidebar .nav:hover,.sidebar .nav.active{background:#294b75;color:#fff}
+.main{margin-left:240px;padding:30px;min-width:0}
+@media(max-width:700px){.sidebar{width:100%;height:auto;position:relative;top:auto;left:auto}.sidebar .nav{display:inline-block}.main{margin-left:0;padding:15px}}
+
+/* Shared logout confirmation dialog */
+.admin-logout-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;align-items:center;justify-content:center;padding:18px}
+.admin-logout-overlay.open{display:flex}
+.admin-logout-dialog{width:min(420px,100%);background:#fff;color:#263445;border-radius:12px;padding:26px;box-shadow:0 18px 55px rgba(0,0,0,.25);font-family:Arial,sans-serif}
+.admin-logout-dialog h3{margin:0 0 12px;color:#183153;font-size:22px}
+.admin-logout-dialog p{margin:0 0 24px;line-height:1.5;color:#5b6572}
+.admin-logout-actions{display:flex;justify-content:flex-end;gap:12px}
+.admin-logout-actions button,.admin-logout-actions a{border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+#adminLogoutCancel{background:#e9edf2;color:#263445}
+#adminLogoutProceed{background:#183153;color:#fff}

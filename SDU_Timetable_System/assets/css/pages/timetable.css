@@ -1,0 +1,212 @@
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #eef4f8;
+    color: #172a33;
+}
+
+.main {
+    min-height: 100vh;
+    padding: 28px;
+}
+
+.page-wrap {
+    max-width: 1450px;
+    margin: 0 auto;
+}
+
+.page-header {
+    background: #fff;
+    padding: 23px 26px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(24,56,68,.06);
+}
+
+.page-header h1 {
+    margin: 0 0 7px;
+    color: #003b5c;
+    font-size: 27px;
+}
+
+.page-header p {
+    margin: 0;
+    color: #60727c;
+    font-size: 14px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: #fff;
+    padding: 17px 20px;
+    border-radius: 12px;
+    margin-bottom: 18px;
+    box-shadow: 0 3px 12px rgba(24,56,68,.06);
+}
+
+.semester-field {
+    width: min(320px, 100%);
+}
+
+.semester-field label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #344b55;
+}
+
+.semester-field select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #cbd8de;
+    border-radius: 7px;
+    background: #fff;
+    font-size: 14px;
+}
+
+.legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    color: #60727c;
+    font-size: 12px;
+}
+
+.legend-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    display: inline-block;
+    border: 1px solid rgba(0,0,0,.08);
+}
+
+.timetable-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 3px 12px rgba(24,56,68,.06);
+}
+
+.table-scroll {
+    overflow-x: auto;
+    width: 100%;
+}
+
+table.timetable {
+    width: 100%;
+    min-width: 850px;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 3px;
+}
+
+.timetable th {
+    background: #005d68;
+    color: #fff;
+    padding: 14px 8px;
+    font-size: 14px;
+    text-align: center;
+    border-radius: 5px;
+}
+
+.timetable th.time-heading {
+    width: 105px;
+}
+
+.timetable td {
+    border: 1px solid #dce6eb;
+    background: #fbfdfe;
+    padding: 7px;
+    height: 66px;
+    vertical-align: middle;
+    text-align: center;
+    border-radius: 5px;
+}
+
+.timetable td.time-cell {
+    background: #f0f5f7;
+    color: #405761;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    width: 105px;
+}
+
+.timetable td.session-cell {
+    vertical-align: middle;
+    padding: 12px 9px;
+    border: 1px solid rgba(0,0,0,.10);
+}
+
+.session-details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+
+.session-code {
+    font-size: 15px;
+    font-weight: 800;
+    color: #18313b;
+}
+
+.session-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #263f49;
+    line-height: 1.35;
+}
+
+.session-meta {
+    font-size: 12px;
+    color: #344b55;
+    line-height: 1.4;
+}
+
+.session-time {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 4px 8px;
+    border-radius: 20px;
+    background: rgba(255,255,255,.62);
+    color: #263f49;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.empty-cell {
+    color: #c1ccd1;
+    font-size: 12px;
+}
+
+.empty-state {
+    padding: 35px 20px;
+    text-align: center;
+    background: #f3f8fa;
+    color: #526a74;
+    border-radius: 9px;
+    line-height: 1.6;
+}
+
+.note {
+    margin: 13px 3px 0;
+    color: #6b7d85;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+    .main { padding: 20px 12px; }
+    .page-header { padding: 19px; }
+    .timetable-card { padding: 9px; }
+}

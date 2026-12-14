@@ -1,0 +1,8 @@
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eef4f8;color:#14212b}.app{display:flex;min-height:100vh}
+.logo small{display:block;font-size:12px;font-weight:normal;margin-top:5px}
+.nav{display:block;padding:13px 10px;margin:8px 0;border-radius:8px;color:white;text-decoration:none}.nav.active,.nav:hover{background:#087783}.logout{margin-top:45px}
+header{background:white;padding:25px 30px;border-bottom:1px solid #dce6eb}header h1{margin:0 0 8px;font-size:26px}.muted{color:#60727c;font-size:14px;line-height:1.5}.content{padding:25px;max-width:1200px;margin:auto}
+.panel{background:white;border-radius:12px;padding:22px;margin-bottom:22px;box-shadow:0 3px 12px #18384412}.panel h2{margin-top:0}.field{max-width:360px;margin:15px 0}label{display:block;font-weight:bold;margin-bottom:7px}select{width:100%;padding:11px;border:1px solid #ccd8df;border-radius:7px;background:white;font-size:15px}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:13px 9px;border-bottom:1px solid #e3eaee;vertical-align:middle}th{background:#00636e;color:white}.course-code{font-weight:bold;color:#00545e}.course-name{display:block;margin-top:5px;color:#60727c;font-size:13px}.status{color:#60727c;font-size:13px}
+.empty-message{padding:20px;background:#edf7f8;border-radius:8px;color:#24434b;line-height:1.6}
+@media(max-width:700px){.content{padding:12px}header{padding:18px}.panel{padding:13px}table{font-size:12px}th,td{padding:8px 4px}.nav{font-size:13px}}

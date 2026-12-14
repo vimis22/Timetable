@@ -1,0 +1,94 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f6f9;color:#333}
+.sidebar{width:240px;height:100vh;position:fixed;top:0;left:0;background:#183153;color:white;padding:25px 15px;overflow-y:auto}
+.sidebar h2{font-size:20px;margin-bottom:30px;text-align:center}
+.nav{display:block;padding:13px 15px;margin-bottom:8px;color:white;text-decoration:none;border-radius:6px}
+.nav:hover,.nav.active{background:#294b75}
+.main{margin-left:240px;padding:30px}
+.topbar,.panel{background:white;padding:24px 28px;border-radius:8px;margin-bottom:24px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+.topbar h1{margin:0 0 8px;font-size:26px}.topbar p{margin:0;color:#666}
+.panel h2{margin:0 0 8px;color:#183153}
+.hint{color:#666;line-height:1.5;margin-top:0}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.field label{display:block;font-weight:700;margin-bottom:7px}
+.field input,.field select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;background:white}
+.field input:focus,.field select:focus{outline:2px solid #9bb9dc;border-color:#183153}
+.actions{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
+button,.button{border:0;border-radius:6px;padding:11px 17px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+.primary{background:#183153;color:white}.primary:hover{background:#294b75}
+.secondary{background:#e8eef5;color:#183153}
+.message{padding:13px 16px;border-radius:6px;margin-bottom:20px}
+.message.success{background:#e8f6ee;color:#176b3a}.message.error{background:#fdecec;color:#a52222}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #e5eaf0}
+th{background:#f2f5f9;color:#183153}
+.empty{text-align:center;color:#666;padding:25px}
+.list-filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:18px 0}.list-filters .field{min-width:220px;flex:1}.list-filters .field input,.list-filters .field select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;background:#fff}.filter-actions{display:flex;gap:8px}
+@media(max-width:800px){.form-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.sidebar{width:100%;height:auto;position:relative}.main{margin-left:0;padding:15px}}
+
+
+.topbar-row{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.topbar-row h1{margin:0 0 8px}.topbar-row p{margin:0;color:#666}
+.add-lecturer-button{white-space:nowrap;padding:12px 18px}
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:1000;align-items:center;justify-content:center;padding:20px}
+.modal-backdrop.open{display:flex}
+.modal{background:#fff;width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:12px;padding:25px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:20px}
+.modal-heading h2{margin:0 0 8px;color:#183153}.modal-heading .hint{margin:0}
+.modal-close{border:0;background:transparent;font-size:30px;line-height:1;cursor:pointer;color:#64748b}
+.list-filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:18px 0}
+.list-filters .field{min-width:220px;flex:1}
+.list-filters .field input,.list-filters .field select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;background:#fff}
+.filter-actions{display:flex;gap:8px}
+@media(max-width:700px){.topbar-row{align-items:flex-start;flex-direction:column}.modal{padding:18px}.list-filters .field{min-width:100%}}
+
+.lecturer-name-button{background:none;border:0;padding:0;color:#1d4e89;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+.lecturer-name-button:hover{color:#183153}
+.course-modal{width:min(1000px,100%);max-height:90vh}
+.term-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}
+.term-row label{font-weight:700;color:#183153}
+.term-row select{min-width:220px;padding:10px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}
+.course-details-table{min-width:760px}
+.course-details-table td{vertical-align:top}
+.schedule-line{margin:0 0 5px}.course-details-empty{padding:25px;text-align:center;color:#64748b}
+
+
+/* Lecturer directory cards match the clickable classroom tiles in All Classrooms. */
+.lecturer-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.lecturer-card-button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:96px;padding:14px;background:#f7f9fc;border:1px solid #d7e0eb;border-radius:7px;color:#183153;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;width:100%}
+.lecturer-card-button:hover{background:#eaf1f9;border-color:#7899c1;transform:translateY(-1px)}
+.lecturer-card-button:focus-visible{outline:3px solid #8eb2df;outline-offset:2px}
+.lecturer-card-name{font-size:16px;font-weight:bold}
+.lecturer-card-email{font-size:12px;color:#526579;margin-top:6px;overflow-wrap:anywhere}
+.lecturer-card-department{font-size:12px;color:#68788b;margin-top:4px}
+
+.lecturer-modal-actions{display:flex;align-items:center;gap:14px}
+.delete-lecturer-button{background:#b42318;color:#fff;border:0;border-radius:6px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}
+.delete-lecturer-button:hover{background:#8f1d14}
+.delete-confirm-modal{width:min(480px,100%)}
+.delete-confirm-modal h2{margin:0 0 12px;color:#991b1b}
+.delete-confirm-modal p{line-height:1.55;color:#475569}
+.delete-confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.confirm-delete-backdrop{z-index:1100}
+
+.view-switch{display:flex;gap:8px;margin:0 0 16px}
+.view-switch button{padding:9px 18px;border:1px solid #cbd5e1;background:#f1f5f9;color:#183153;border-radius:7px;font-weight:700}
+.view-switch button.active{background:#183153;color:#fff;border-color:#183153}
+.view-panel{display:none}.view-panel.active{display:block}
+.grid-timetable-wrap{overflow-x:auto}
+.grid-timetable{width:100%;min-width:780px;table-layout:fixed;border-collapse:separate;border-spacing:3px}
+.grid-timetable th{background:#183153;color:#fff;text-align:center;padding:11px 6px;border-radius:5px}
+.grid-timetable th:first-child{width:92px}
+.grid-timetable td{height:58px;padding:5px;border:1px solid #dce4ed;background:#fbfcfe;text-align:center;vertical-align:middle;border-radius:5px}
+.grid-timetable td.grid-time{background:#f1f5f9;color:#475569;font-size:12px;font-weight:700;white-space:nowrap}
+.grid-timetable td.grid-session{padding:10px 7px;border:1px solid rgba(24,49,83,.16);vertical-align:middle}
+.grid-session-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;overflow-wrap:anywhere}
+.grid-course-code{font-size:14px;font-weight:800;color:#183153}
+.grid-course-name{font-size:13px;font-weight:700;color:#263f49}
+.grid-course-room{font-size:12px;line-height:1.45;color:#344b55}
+.grid-course-time{font-size:11px;font-weight:700;color:#183153;background:rgba(255,255,255,.65);padding:4px 8px;border-radius:20px}
+.grid-empty{color:#cbd5e1;font-size:12px}
+.grid-no-data{padding:24px;text-align:center;color:#64748b;background:#f8fafc;border-radius:7px}
+

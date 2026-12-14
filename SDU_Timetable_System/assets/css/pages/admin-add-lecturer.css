@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f6f9;color:#333}
+.sidebar{width:240px;height:100vh;position:fixed;top:0;left:0;background:#183153;color:white;padding:25px 15px;overflow-y:auto}
+.sidebar h2{font-size:20px;margin-bottom:30px;text-align:center}
+.nav{display:block;padding:13px 15px;margin-bottom:8px;color:white;text-decoration:none;border-radius:6px}
+.nav:hover,.nav.active{background:#294b75}
+.main{margin-left:240px;padding:30px}
+.topbar,.panel{background:white;padding:24px 28px;border-radius:8px;margin-bottom:24px;box-shadow:0 2px 6px rgba(0,0,0,.05)}
+.topbar h1{margin:0 0 8px;font-size:26px}.topbar p{margin:0;color:#666}
+.panel h2{margin:0 0 8px;color:#183153}
+.hint{color:#666;line-height:1.5;margin-top:0}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.field label{display:block;font-weight:700;margin-bottom:7px}
+.field input,.field select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;background:white}
+.field input:focus,.field select:focus{outline:2px solid #9bb9dc;border-color:#183153}
+.actions{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
+button,.button{border:0;border-radius:6px;padding:11px 17px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+.primary{background:#183153;color:white}.primary:hover{background:#294b75}
+.secondary{background:#e8eef5;color:#183153}
+.message{padding:13px 16px;border-radius:6px;margin-bottom:20px}
+.message.success{background:#e8f6ee;color:#176b3a}.message.error{background:#fdecec;color:#a52222}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #e5eaf0}
+th{background:#f2f5f9;color:#183153}
+.empty{text-align:center;color:#666;padding:25px}
+@media(max-width:800px){.form-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.sidebar{width:100%;height:auto;position:relative}.main{margin-left:0;padding:15px}}

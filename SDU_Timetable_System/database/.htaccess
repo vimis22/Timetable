@@ -1,0 +1,2 @@
+# Not web-accessible: only the root entry points and assets/ are public.
+Require all denied
