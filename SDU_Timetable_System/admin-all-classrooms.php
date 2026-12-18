@@ -12,12 +12,62 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'Admin') {
     exit;
 }
 
+if (empty($_SESSION['csrf_classroom_equipment'])) {
+    $_SESSION['csrf_classroom_equipment'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['csrf_classroom_equipment'];
+
+/* Yes/no equipment the planner can record per room (column => label). Projector is a count. */
+$equipmentFields = [
+    'has_whiteboard' => 'Whiteboard',
+    'has_smartboard' => 'Smartboard',
+    'has_blackboard' => 'Blackboard',
+    'video_conferencing' => 'Video conferencing',
+    'has_microphone' => 'Microphone',
+    'has_document_camera' => 'Document camera',
+    'has_lecture_recording' => 'Lecture recording',
+    'has_windows' => 'Windows (daylight)',
+    'is_wheelchair_accessible' => 'Wheelchair access',
+];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_equipment') {
+    $savedRoomId = filter_input(INPUT_POST, 'classroom_id', FILTER_VALIDATE_INT);
+    $projectors = filter_input(INPUT_POST, 'projector_count', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 20]]);
+    if (!hash_equals($csrfToken, (string)($_POST['csrf_token'] ?? ''))) {
+        $_SESSION['classroom_equipment_message'] = ['error', 'The form expired. Please refresh the page and try again.'];
+    } elseif (!$savedRoomId || $projectors === false || $projectors === null) {
+        $_SESSION['classroom_equipment_message'] = ['error', 'Please enter a projector count between 0 and 20.'];
+    } else {
+        $sets = ['projector_count = ?'];
+        $values = [$projectors];
+        foreach ($equipmentFields as $column => $label) {
+            $sets[] = $column . ' = ?';
+            $values[] = !empty($_POST[$column]) ? 'true' : 'false';
+        }
+        $values[] = $savedRoomId;
+        try {
+            $update = $pdo->prepare('UPDATE classrooms SET ' . implode(', ', $sets) . ' WHERE classroom_id = ?');
+            $update->execute($values);
+            $_SESSION['classroom_equipment_message'] = $update->rowCount() === 1
+                ? ['success', 'Classroom equipment saved.']
+                : ['error', 'The classroom could not be found.'];
+        } catch (PDOException $e) {
+            $_SESSION['classroom_equipment_message'] = ['error', 'The equipment could not be saved. Please try again.'];
+        }
+    }
+    header('Location: admin-all-classrooms.php?room=' . (int)$savedRoomId);
+    exit;
+}
+$equipmentMessage = $_SESSION['classroom_equipment_message'] ?? null;
+unset($_SESSION['classroom_equipment_message']);
+
 $classrooms = [];
 $buildings = [];
 $classroomLoadError = false;
 
 try {
-    $stmt = $pdo->query("SELECT classroom_id, room_number, building_name, campus, capacity
+    $stmt = $pdo->query("SELECT classroom_id, room_number, building_name, campus, capacity, projector_count,
+                                " . implode(', ', array_keys($equipmentFields)) . "
                          FROM classrooms
                          WHERE is_active = TRUE
                          ORDER BY building_name, room_number");
@@ -137,6 +187,15 @@ function e($value): string {
 .legend-swatch{width:14px;height:14px;border-radius:3px;background:#c62828}
 .legend-swatch.available{background:#f3f6f7;border:1px solid #d8e1e4}
 .occupancy-note{font-size:12px;color:#64748b;margin-top:12px;line-height:1.5}
+.equipment-panel{margin-top:22px;padding-top:18px;border-top:1px solid #e1e8f0}
+.equipment-panel h3{margin:0 0 6px;color:#183153;font-size:18px}
+.equipment-panel p{margin:0 0 14px;color:#64748b;font-size:13px;line-height:1.5}
+.equipment-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.equipment-options label{display:flex;align-items:center;gap:9px;padding:10px 12px;background:#f7f9fc;border:1px solid #e1e8f0;border-radius:7px;font-size:14px;color:#26384f;cursor:pointer}
+.equipment-options input[type=number]{width:70px;padding:6px 8px;border:1px solid #cbd3dd;border-radius:6px}
+.equipment-actions{display:flex;justify-content:flex-end;margin-top:14px}
+.equipment-actions button{background:#183153;color:#fff;border:0;border-radius:7px;padding:11px 18px;font-weight:700;cursor:pointer}
+.alert-success{padding:14px;background:#edf8f1;color:#1f6b3c;border-radius:6px;margin-bottom:15px}
 @media(max-width:850px){.occupancy-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.classroom-modal-panel{padding:16px}.occupancy-grid{grid-template-columns:1fr}.occupancy-summary{grid-template-columns:1fr}.occupancy-slot{min-height:85px}}
 @media(max-width:700px){.sidebar{width:100%;height:auto;position:relative}.main{margin-left:0;padding:15px}.classroom-filters{grid-template-columns:1fr}}
@@ -152,7 +211,10 @@ function e($value): string {
     </div>
     <section class="classroom-section">
         <h2>Classroom Directory</h2>
-        <p class="section-description">Choose a building or type a classroom number/name. Clickable classroom buttons are ready; their action will be added later.</p>
+        <p class="section-description">Choose a building or type a classroom number/name. Click a classroom to see its occupancy and to record its equipment, which is used to match lecturers' requirements.</p>
+        <?php if ($equipmentMessage): ?>
+            <div class="alert-<?php echo $equipmentMessage[0] === 'success' ? 'success' : 'error'; ?>"><?php echo e($equipmentMessage[1]); ?></div>
+        <?php endif; ?>
         <?php if ($classroomLoadError): ?>
             <div class="alert-error">Classroom list could not be loaded. Please check the classrooms table and database connection.</div>
         <?php else: ?>
@@ -189,6 +251,7 @@ function e($value): string {
                             data-room-number="<?php echo e($room); ?>"
                             data-building="<?php echo e($building); ?>"
                             data-search="<?php echo e($searchText); ?>"
+                            data-equipment="<?php echo e(json_encode(['projector_count' => (int)($classroom['projector_count'] ?? 0)] + array_map(fn($c) => !empty($classroom[$c]), array_combine(array_keys($equipmentFields), array_keys($equipmentFields))))); ?>"
                             aria-label="Classroom <?php echo e($room); ?> in <?php echo e($building); ?>">
                         <span class="classroom-room"><?php echo e($room !== '' ? $room : 'Unnamed room'); ?></span>
                         <span class="classroom-building"><?php echo e($building !== '' ? $building : 'Building not specified'); ?><?php echo $campus !== '' ? ' · ' . e($campus) : ''; ?></span>
@@ -232,6 +295,20 @@ function e($value): string {
             <span class="legend-item"><span class="legend-swatch available"></span>Available</span>
         </div>
         <p class="occupancy-note">Each slot represents 4 hours (08:00–12:00 or 12:00–16:00), Monday to Friday. Occupancy is calculated from saved classroom allocations for the selected semester.</p>
+        <form class="equipment-panel" method="post" action="admin-all-classrooms.php" id="equipmentForm">
+            <h3>Classroom equipment</h3>
+            <p>Tick what this room has. Lecturers' required equipment is matched against this list when classrooms are suggested and allocated.</p>
+            <input type="hidden" name="csrf_token" value="<?php echo e($csrfToken); ?>">
+            <input type="hidden" name="action" value="save_equipment">
+            <input type="hidden" name="classroom_id" id="equipmentClassroomId" value="">
+            <div class="equipment-options">
+                <label>Projectors <input type="number" name="projector_count" id="equipment-projector_count" min="0" max="20" step="1" value="0" required></label>
+                <?php foreach ($equipmentFields as $column => $label): ?>
+                    <label><input type="checkbox" name="<?php echo e($column); ?>" id="equipment-<?php echo e($column); ?>" value="1"> <?php echo e($label); ?></label>
+                <?php endforeach; ?>
+            </div>
+            <div class="equipment-actions"><button type="submit">Save equipment</button></div>
+        </form>
     </div>
 </div>
 <script type="application/json" id="classroomAllocationData"><?php
@@ -362,9 +439,23 @@ echo json_encode($classroomAllocations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
         occupancyTitle.textContent = 'Classroom ' + roomNumber;
         occupancySubtitle.textContent = building ? building + ' · Classroom occupancy timetable' : 'Classroom occupancy timetable';
         renderOccupancyTimetable();
+        fillEquipmentForm(button);
         occupancyModal.classList.add('open');
         document.body.style.overflow = 'hidden';
         closeOccupancyButton.focus();
+    }
+
+    // Show the clicked room's saved equipment in the form.
+    function fillEquipmentForm(button) {
+        let equipment = {};
+        try { equipment = JSON.parse(button.dataset.equipment || '{}'); } catch (error) { equipment = {}; }
+        document.getElementById('equipmentClassroomId').value = button.dataset.classroomId;
+        Object.keys(equipment).forEach(function (column) {
+            const field = document.getElementById('equipment-' + column);
+            if (!field) return;
+            if (field.type === 'checkbox') field.checked = Boolean(equipment[column]);
+            else field.value = equipment[column];
+        });
     }
 
     function closeOccupancyModal() {
@@ -377,6 +468,12 @@ echo json_encode($classroomAllocations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_
             openOccupancyModal(button);
         });
     });
+    // After saving equipment, reopen the same room so the result is visible.
+    const reopenRoom = new URLSearchParams(window.location.search).get('room');
+    if (reopenRoom) {
+        const reopenButton = Array.from(classroomButtons).find(function (b) { return b.dataset.classroomId === reopenRoom; });
+        if (reopenButton) openOccupancyModal(reopenButton);
+    }
     if (closeOccupancyButton) closeOccupancyButton.addEventListener('click', closeOccupancyModal);
     if (occupancyModal) {
         occupancyModal.addEventListener('click', function (event) {

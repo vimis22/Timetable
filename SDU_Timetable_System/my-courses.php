@@ -100,7 +100,13 @@ $equipmentLabels = [
     'Projector' => 'Projector',
     'Smartboard' => 'Smartboard',
     'Whiteboard' => 'Whiteboard',
-    'Video conferencing' => 'Video conferencing'
+    'Blackboard' => 'Blackboard',
+    'Video conferencing' => 'Video conferencing',
+    'Microphone' => 'Microphone',
+    'Document camera' => 'Document camera',
+    'Lecture recording' => 'Lecture recording',
+    'Windows (daylight)' => 'Windows (daylight)',
+    'Wheelchair access' => 'Wheelchair access'
 ];
 $dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 $slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
@@ -170,7 +176,7 @@ $slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
 <?php endforeach; endif; ?></div></div>
 <div class="req-item"><div class="req-label">Classroom Type</div><div class="req-value"><?= e($course['classroom_type'] ?: 'Not specified') ?></div></div>
 <div class="req-item"><div class="req-label">Minimum Capacity</div><div class="req-value"><?= $course['minimum_capacity'] !== null && $course['minimum_capacity'] !== '' ? e($course['minimum_capacity']) . ' students' : 'Not specified' ?></div></div>
-<div class="req-item"><div class="req-label">Preferred Building</div><div class="req-value"><?= e($course['preferred_building'] ?: 'No preference') ?></div></div>
+<div class="req-item"><div class="req-label">Preferred Building / Area</div><div class="req-value"><?= e($course['preferred_building'] ?: 'No preference') ?></div></div>
 <div class="req-item"><div class="req-label">Seat Distribution</div><div class="req-value"><?= $course['seat_columns'] ? e($course['seat_columns']) . ' column(s)' : 'Not specified' ?></div></div>
 <div class="req-item full"><div class="req-label">Required Equipment</div><div class="req-value">
 <?php $equipmentLines = []; foreach ($equipment as $item) { if (!is_string($item)) continue; $qty = $quantities[$item] ?? null; $equipmentLines[] = ($equipmentLabels[$item] ?? $item) . ($qty !== null && $qty !== '' ? ' (quantity: ' . $qty . ')' : ''); } echo $equipmentLines ? e(implode(', ', $equipmentLines)) : 'None selected'; ?>

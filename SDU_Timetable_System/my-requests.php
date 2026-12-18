@@ -3,6 +3,7 @@
 session_name("SDU_LECTURER_SESSION");
 session_start();
 require_once "db.php";
+require_once "building-areas.php";
 
 /* Only logged-in lecturers can access this page */
 if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'Lecturer') {
@@ -87,6 +88,7 @@ $classroomStmt = $pdo->prepare("
         cr.admin_notes,
         cr.submitted_at,
         cr.reviewed_at,
+        req.preferred_building,
         ca.day AS allocated_day,
         ca.slot AS allocated_slot,
         cl.room_number,
@@ -96,6 +98,7 @@ $classroomStmt = $pdo->prepare("
     JOIN courses c ON c.course_id = cr.course_id
     LEFT JOIN classroom_allocations ca ON ca.request_id = cr.request_id
     LEFT JOIN classrooms cl ON cl.classroom_id = ca.classroom_id
+    LEFT JOIN course_requirements req ON req.requirement_id = cr.requirement_id
     WHERE cr.user_id = ?
     ORDER BY cr.submitted_at DESC
 ");
@@ -341,6 +344,9 @@ $classroomRequests = $classroomStmt->fetchAll(PDO::FETCH_ASSOC);
                                 </span>
 
                             <?php endif; ?>
+                            <div class="muted" style="margin-top:6px">
+                                Building / area: <?= e(buildingPreferenceText($request['preferred_building'] ?? '')) ?>
+                            </div>
                         </td>
 
                         <td>

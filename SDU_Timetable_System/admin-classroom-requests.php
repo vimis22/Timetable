@@ -2,6 +2,7 @@
 session_name("SDU_ADMIN_SESSION");
 session_start();
 require_once "db.php";
+require_once "building-areas.php";
 
 if (!isset($_SESSION['user_id'])) { header("Location: login.php"); exit; }
 if (($_SESSION['role'] ?? '') !== 'Admin') { header("Location: login.php"); exit; }
@@ -68,24 +69,39 @@ function roomAssessment(array $room, array $req): array {
         'smartboard' => !empty($room['has_smartboard']),
         'blackboard' => !empty($room['has_blackboard']),
         'videoconferencing' => !empty($room['video_conferencing']),
-        'videoconference' => !empty($room['video_conferencing'])
+        'videoconference' => !empty($room['video_conferencing']),
+        'microphone' => !empty($room['has_microphone']),
+        'documentcamera' => !empty($room['has_document_camera']),
+        'lecturerecording' => !empty($room['has_lecture_recording']),
+        'windows(daylight)' => !empty($room['has_windows']),
+        'wheelchairaccess' => !empty($room['is_wheelchair_accessible'])
     ];
+    // Readable names for the requirement checklist.
+    $labels = ['videoconferencing' => 'Video conferencing', 'documentcamera' => 'Document camera', 'lecturerecording' => 'Lecture recording',
+               'windows(daylight)' => 'Windows (daylight)', 'wheelchairaccess' => 'Wheelchair access'];
     foreach ($all as $name) {
         if (array_key_exists($name, $roomHas)) {
-            $criteria[] = ['label'=>ucfirst($name), 'ok'=>$roomHas[$name]];
+            $criteria[] = ['label'=>$labels[$name] ?? ucfirst($name), 'ok'=>$roomHas[$name]];
         } else {
             // Unknown free-text feature cannot be verified from the current room inventory schema.
             $criteria[] = ['label'=>ucfirst($name), 'ok'=>false];
         }
     }
-    $building = trim((string)($req['preferred_building'] ?? ''));
-    if ($building !== '') {
-        $criteria[] = ['label'=>'Preferred building: '.$building, 'ok'=>stripos((string)($room['building_name'] ?? ''), $building) !== false];
+    // Capacity and equipment decide whether a room may be allocated (at least 50%).
+    $requiredTotal = count($criteria);
+    $requiredMatched = count(array_filter($criteria, fn($c) => $c['ok']));
+    $eligiblePercent = $requiredTotal ? (int)round(($requiredMatched / $requiredTotal) * 100) : 100;
+
+    // The building / area preference only ranks rooms (and is needed for a 100% match);
+    // it never stops the planner from allocating a room in another building.
+    $building = (string)($req['preferred_building'] ?? '');
+    if (hasBuildingPreference($building)) {
+        $criteria[] = ['label'=>'Preferred building / area: '.trim($building), 'ok'=>roomInBuildingArea($room['building_name'] ?? '', $building)];
     }
     $total = count($criteria);
     $matched = count(array_filter($criteria, fn($c)=>$c['ok']));
     $percent = $total ? (int)round(($matched / $total) * 100) : 100;
-    return ['percent'=>$percent,'matched'=>$matched,'total'=>$total,'criteria'=>$criteria,
+    return ['percent'=>$percent,'eligible_percent'=>$eligiblePercent,'matched'=>$matched,'total'=>$total,'criteria'=>$criteria,
         'met'=>array_values(array_map(fn($c)=>$c['label'],array_filter($criteria,fn($c)=>$c['ok']))),
         'missed'=>array_values(array_map(fn($c)=>$c['label'],array_filter($criteria,fn($c)=>!$c['ok'])))];
 }
@@ -165,7 +181,7 @@ try {
             $q->execute([$roomId]); $room = $q->fetch(PDO::FETCH_ASSOC);
             if (!$room) throw new RuntimeException('Selected room is inactive or unavailable.');
             $assessment = roomAssessment($room,$req);
-            if ($assessment['percent'] < 50) throw new RuntimeException('Choose an alternative classroom matching at least 50% of the requirements.');
+            if ($assessment['eligible_percent'] < 50) throw new RuntimeException('Choose an alternative classroom matching at least 50% of the capacity and equipment requirements.');
             $chosenTime = $times[$index];
             $roomCheck = $pdo->prepare("SELECT 1 FROM public.classroom_allocations
                 WHERE classroom_id=? AND LOWER(semester)=LOWER(?) AND day=? AND slot=? LIMIT 1");
@@ -244,7 +260,7 @@ foreach ($requests as $r) {
     $suggestions[$r['request_id']] = ['full'=>[],'alternatives'=>[]];
     foreach ($activeRooms as $room) {
         $assessment = roomAssessment($room,$r);
-        if ($assessment['percent'] < 50) continue;
+        if ($assessment['eligible_percent'] < 50) continue;
         $freePreferences = [];
         foreach (getPreferredTimes($r['preferred_times']) as $timeIndex => $time) {
             if (roomFree($pdo,(int)$room['classroom_id'],(int)$r['course_id'],(string)$r['semester'],$time)) {
@@ -320,7 +336,7 @@ textarea{width:100%;min-height:65px;resize:vertical}.actions{display:flex;gap:10
 <div class="details">
 <div class="detail"><strong>Classroom type</strong><?=h($r['classroom_type']?:'Not specified')?></div>
 <div class="detail"><strong>Capacity</strong>Minimum: <?= (int)$r['minimum_capacity']?><?php if((int)$r['student_capacity']>0): ?><br>Course capacity: <?= (int)$r['student_capacity']?><?php endif; ?></div>
-<div class="detail"><strong>Preferred building</strong><?=h($r['preferred_building']?:'Any building')?></div>
+<div class="detail"><strong>Preferred building / area</strong><?=h(buildingPreferenceText($r['preferred_building']))?><?php if (hasBuildingPreference($r['preferred_building']) && !activeRoomsInBuildingArea($activeRooms, $r['preferred_building'])): ?><br><span class="small">No classroom is registered in this building or area yet; choose the best alternative.</span><?php endif; ?></div>
 <div class="detail"><strong>Room features</strong><?=h(is_array($r['room_features'])?implode(', ',$r['room_features']):($r['room_features']?:'No additional features'))?></div>
 <div class="detail"><strong>Equipment</strong><?=h(implode(', ',array_map(function($x){return is_string($x)?$x:(is_array($x)?($x['name']??$x['equipment']??''):'');},jsonArray($r['required_equipment'])))?:'None specified')?></div>
 </div>

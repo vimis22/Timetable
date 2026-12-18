@@ -2,6 +2,7 @@
 session_name("SDU_LECTURER_SESSION");
 session_start();
 require_once "db.php";
+require_once "building-areas.php";
 
 date_default_timezone_set('Europe/Copenhagen');
 
@@ -77,15 +78,24 @@ if ($deadlineTimestamp !== false) {
     $deadlineText = date('d M Y, H:i', $deadlineTimestamp);
 }
 
-/* Get available building names */
-$buildingStmt = $pdo->query("
-    SELECT DISTINCT building_name
-    FROM classrooms
-    WHERE building_name IS NOT NULL
-      AND trim(building_name) <> ''
-    ORDER BY building_name
-");
-$buildingOptions = $buildingStmt->fetchAll(PDO::FETCH_COLUMN);
+/* Preferred building / area options for SDU Campus Odense (see building-areas.php) */
+$buildingOptions = BUILDING_AREAS;
+
+/* Equipment a lecturer can request. Rooms are matched against the same items. */
+$equipmentOptions = [
+    'Projector',
+    'Smartboard',
+    'Whiteboard',
+    'Blackboard',
+    'Video conferencing',
+    'Microphone',
+    'Document camera',
+    'Lecture recording',
+    'Windows (daylight)',
+    'Wheelchair access'
+];
+/* Only these get a quantity field; the others are simply present or not. */
+$countableEquipment = ['Projector', 'Smartboard', 'Whiteboard', 'Blackboard', 'Video conferencing', 'Microphone'];
 
 /* Handle form submissions */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -175,12 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             /* Validate equipment */
-            $allowedEquipment = [
-                'Projector',
-                'Smartboard',
-                'Whiteboard',
-                'Video conferencing'
-            ];
+            $allowedEquipment = $equipmentOptions;
 
             $cleanEquipment = array_values(
                 array_intersect($equipment, $allowedEquipment)
@@ -188,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $cleanQuantities = [];
 
-            foreach ($cleanEquipment as $item) {
+            foreach (array_intersect($cleanEquipment, $countableEquipment) as $item) {
 
                 $quantity = filter_var(
                     $equipmentQuantities[$item] ?? 1,
@@ -232,15 +237,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             /* Room Features were removed from the lecturer requirements form. */
             $roomFeatures = '';
 
-            /* Preferred building is required and must exist */
+            /* Preferred building / area: one of the listed options ("No preference" by default) */
             $preferredBuilding = trim(
-                $_POST['preferred_building'] ?? ''
+                $_POST['preferred_building'] ?? NO_BUILDING_PREFERENCE
             );
 
-            if (
-                $preferredBuilding === '' ||
-                !in_array($preferredBuilding, $buildingOptions, true)
-            ) {
+            if (!in_array($preferredBuilding, $buildingOptions, true)) {
                 $preferredBuilding = '';
             }
 
@@ -264,7 +266,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             /* Require building and exactly three time preferences */
             if ($preferredBuilding === '') {
 
-                $message = "Please select a valid preferred building.";
+                $message = "Please select a valid preferred building or area.";
                 $messageType = 'error';
 
             } elseif (count($cleanTimes) !== 3) {
@@ -652,12 +654,6 @@ if (!is_array($savedTimes)) $savedTimes = [];
 if (!is_array($savedEquipment)) $savedEquipment = [];
 if (!is_array($savedQuantities)) $savedQuantities = [];
 
-$equipmentOptions = [
-    'Projector',
-    'Smartboard',
-    'Whiteboard',
-    'Video conferencing'
-];
 ?>
 
 <!DOCTYPE html>
@@ -801,6 +797,14 @@ $equipmentOptions = [
             border-radius: 8px;
             color: #24434b;
             font-size: 14px;
+        }
+
+        .main-time-note {
+            margin: 10px 0 0;
+            padding-top: 10px;
+            border-top: 1px solid #cfe3e6;
+            font-size: 13px;
+            line-height: 1.5;
         }
 
         .equipment-grid {
@@ -1130,8 +1134,14 @@ $equipmentOptions = [
                 </p>
 
                 <div class="main-time-grid" id="mainTimeGrid" aria-label="Choose preferred teaching times"></div>
-                <div class="main-time-status" id="mainTimeStatus" aria-live="polite">
-                    0 of 3 preferred times selected
+                <div class="main-time-status">
+                    <div id="mainTimeStatus" aria-live="polite">0 of 3 preferred times selected</div>
+                    <p class="main-time-note">
+                        Please select exactly <strong>3</strong> preferred teaching times, in order of priority.
+                        Only <strong>one</strong> of them will be allocated to you.
+                        If the course also needs exercise sessions, submit them as a separate request;
+                        the planner allocates those separately.
+                    </p>
                 </div>
             </section>
 
@@ -1182,23 +1192,24 @@ $equipmentOptions = [
 
                 <div class="field">
                     <label for="preferred_building">
-                        Preferred Building <span style="color:#b91c1c;">*</span>
+                        Preferred Building / Area
                     </label>
 
+                    <?php $selectedBuilding = $_POST['preferred_building'] ?? NO_BUILDING_PREFERENCE; ?>
                     <select name="preferred_building"
                             id="preferred_building"
                             required>
-                        <option value="">Choose your preferred building</option>
-
                         <?php foreach ($buildingOptions as $building): ?>
-                            <option value="<?= e($building) ?>">
+                            <option value="<?= e($building) ?>" <?= $selectedBuilding === $building ? 'selected' : '' ?>>
                                 <?= e($building) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
 
                     <div class="hint">
-                        You must select a building before submitting.
+                        Choose "No preference" if any location on SDU Campus Odense is fine.
+                        The planner tries to find a room in your preferred building or area,
+                        but may allocate a room elsewhere if none is suitable or free.
                     </div>
                 </div>
 
@@ -1598,9 +1609,11 @@ $equipmentOptions = [
 
         quantityContainer.innerHTML = '';
 
+        const countable = <?= json_encode($countableEquipment) ?>;
         document.querySelectorAll(
             'input[name="equipment[]"]:checked'
         ).forEach(input => {
+            if (!countable.includes(input.value)) return;
 
             const row = document.createElement('div');
             row.className = 'quantity-row';
