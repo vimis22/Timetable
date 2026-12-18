@@ -221,18 +221,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $classroomType = '';
             }
 
-            /* Validate minimum capacity */
-            $minimumCapacity = filter_var(
-                $_POST['minimum_capacity'] ?? '',
-                FILTER_VALIDATE_INT
-            );
-
-            if (
-                $minimumCapacity === false ||
-                $minimumCapacity < 1
-            ) {
-                $minimumCapacity = null;
-            }
+            /*
+             * Minimum classroom capacity was removed from the lecturer form.
+             * Room size comes from the course capacity the planner sets on the
+             * course; the column is kept (NULL) so older data stays readable.
+             */
+            $minimumCapacity = null;
 
             /* Room Features were removed from the lecturer requirements form. */
             $roomFeatures = '';
@@ -1158,19 +1152,6 @@ if (!is_array($savedQuantities)) $savedQuantities = [];
                         <option value="Seminar Room">Seminar Room</option>
                         <option value="Lecture Hall">Lecture Hall</option>
                     </select>
-                </div>
-
-                <div class="field">
-                    <label for="minimum_capacity">
-                        Minimum Classroom Capacity
-                    </label>
-
-                    <input type="number"
-                           name="minimum_capacity"
-                           id="minimum_capacity"
-                           min="1"
-                           max="1000"
-                           placeholder="Enter minimum number of seats">
                 </div>
 
                 <div class="field">

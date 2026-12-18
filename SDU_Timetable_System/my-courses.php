@@ -175,7 +175,7 @@ $slotLabels = ['morning' => '08:00–12:00', 'afternoon' => '12:00–16:00'];
 <span class="req-time-pill" style="background:<?= e($priorityColors[min((int)$index,2)]) ?>;color:<?= e($priorityTextColors[min((int)$index,2)]) ?>;border-color:<?= e($priorityColors[min((int)$index,2)]) ?>">Priority <?= (int)$index+1 ?>: <?= e($day) ?>, <?= e($slotText) ?></span>
 <?php endforeach; endif; ?></div></div>
 <div class="req-item"><div class="req-label">Classroom Type</div><div class="req-value"><?= e($course['classroom_type'] ?: 'Not specified') ?></div></div>
-<div class="req-item"><div class="req-label">Minimum Capacity</div><div class="req-value"><?= $course['minimum_capacity'] !== null && $course['minimum_capacity'] !== '' ? e($course['minimum_capacity']) . ' students' : 'Not specified' ?></div></div>
+<div class="req-item"><div class="req-label">Course Capacity</div><div class="req-value"><?= $course['course_capacity'] !== null && $course['course_capacity'] !== '' ? e($course['course_capacity']) . ' students' : 'Not set' ?></div></div>
 <div class="req-item"><div class="req-label">Preferred Building / Area</div><div class="req-value"><?= e($course['preferred_building'] ?: 'No preference') ?></div></div>
 <div class="req-item"><div class="req-label">Seat Distribution</div><div class="req-value"><?= $course['seat_columns'] ? e($course['seat_columns']) . ' column(s)' : 'Not specified' ?></div></div>
 <div class="req-item full"><div class="req-label">Required Equipment</div><div class="req-value">

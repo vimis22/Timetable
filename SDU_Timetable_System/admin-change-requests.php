@@ -422,7 +422,7 @@ button{padding:11px 20px;border:0;border-radius:6px;color:white;font-size:14px;c
 
 <div class="requirement-check">
 <strong>Requirements to re-check:</strong><br>
-Minimum capacity: <?= (int)($request['minimum_capacity']??0) ?> · Course capacity: <?= (int)$request['student_capacity'] ?><br>
+Course capacity: <?= (int)$request['student_capacity']>0 ? (int)$request['student_capacity'].' students' : 'Not set' ?><?php if((int)($request['minimum_capacity']??0)>(int)$request['student_capacity']): ?> · Earlier lecturer minimum: <?= (int)$request['minimum_capacity'] ?> seats<?php endif; ?><br>
 Classroom type: <?=h($request['classroom_type']?:'Not specified (not stored in room inventory)')?><br>
 Preferred building / area: <?=h(buildingPreferenceText($request['preferred_building']))?><?php if (hasBuildingPreference($request['preferred_building']) && !activeRoomsInBuildingArea($activeRooms, $request['preferred_building'])): ?> <span class="small">(no classroom registered there yet)</span><?php endif; ?><br>
 Required equipment: <?=h(implode(', ',array_map(function($x){return is_string($x)?$x:(is_array($x)?($x['name']??$x['equipment']??''):'');},jsonArray($request['required_equipment'])))?:'None specified')?><br>

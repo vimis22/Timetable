@@ -120,7 +120,7 @@ try {
     }
     $sem = 'Autumn-E30';
     $cid = [];
-    $courses = ['A' => ['bt_l1', 100], 'B' => ['bt_l2', 150], 'C' => ['bt_l3', 100], 'D' => ['bt_l4', null]];
+    $courses = ['A' => ['bt_l1', 100], 'B' => ['bt_l2', 150], 'C' => ['bt_l3', 200], 'D' => ['bt_l4', null]];
     foreach ($courses as $key => [$lecturer, $capacity]) {
         $q = $db->prepare("INSERT INTO courses (course_code, course_name, department, credits, term_number, course_type) VALUES (?, ?, 'SDU-TEK', 5, ?, 'Elective') RETURNING course_id");
         $q->execute(['BT-' . $key, 'Building test ' . $key, 1]);
@@ -192,16 +192,18 @@ try {
     check($code === 200 && $clean($body) && strpos($body, 'Preferred Building / Area') !== false, 'field is called "Preferred Building / Area"');
     check(array_map('html_entity_decode', $options[1]) === BUILDING_AREAS, 'dropdown offers exactly the 11 options in order', implode(' | ', $options[1]));
     check(($options[2][0] ?? '') === 'selected' && count(array_filter($options[2])) === 1, '"No preference" is the default');
+    check(strpos($body, 'name="minimum_capacity"') === false && stripos($body, 'Minimum Classroom Capacity') === false, 'Minimum Classroom Capacity is no longer on the lecturer form');
 
     // Saving.
     $base = ['action' => 'save_requirements', 'seat_columns' => '2', 'preferred_times' => $times];
     [, $body] = $http('POST', $cfp('A'), $base + ['preferred_building' => 'Mars Base'], $l['A']);
     check(strpos($body, 'Please select a valid preferred building or area.') !== false && $saved('A') === false, 'unknown building rejected, nothing saved');
-    [, $body] = $http('POST', $cfp('A'), $base + ['minimum_capacity' => '100'], $l['A']);
+    [, $body] = $http('POST', $cfp('A'), $base + ['minimum_capacity' => '500'], $l['A']);
     check($saved('A') === 'No preference', 'nothing chosen: saved as "No preference"');
-    $http('POST', $cfp('B'), $base + ['preferred_building' => 'SUND – Aksen', 'minimum_capacity' => '150'], $l['B']);
+    check($db->query("SELECT minimum_capacity FROM course_requirements WHERE course_id = {$cid['A']}")->fetchColumn() === null, 'a forged minimum_capacity value is ignored (stored as NULL)');
+    $http('POST', $cfp('B'), $base + ['preferred_building' => 'SUND – Aksen'], $l['B']);
     check($saved('B') === 'SUND – Aksen', '"SUND – Aksen" saved exactly');
-    $http('POST', $cfp('C'), $base + ['preferred_building' => 'Mærsk 1', 'minimum_capacity' => '100'], $l['C']);
+    $http('POST', $cfp('C'), $base + ['preferred_building' => 'Mærsk 1'], $l['C']);
     check($saved('C') === 'Mærsk 1', '"Mærsk 1" saved exactly');
     $http('POST', $cfp('D'), $base + ['preferred_building' => 'Gydehutten'], $l['D']);
     check($saved('D') === 'Gydehutten', '"Gydehutten" saved (course with no capacity or equipment requirements)');
@@ -219,6 +221,7 @@ try {
     check($code === 200 && $clean($body) && strpos($body, 'Building / area: SUND – Aksen') !== false, 'My Requests shows the chosen building / area');
     [$code, $body] = $http('GET', '/my-courses.php?semester=' . urlencode($sem), [], $l['C']);
     check($code === 200 && $clean($body) && preg_match('/Preferred Building \/ Area<\/div><div class="req-value">Mærsk 1</', $body), 'My Courses shows "Preferred Building / Area: Mærsk 1"');
+    check(preg_match('/Course Capacity<\/div><div class="req-value">200 students</', $body) && strpos($body, 'Minimum Capacity') === false, 'My Courses shows "Course Capacity: 200 students" instead of Minimum Capacity');
 
     // Planner view and matching.
     [$code, $body] = $http('GET', '/admin-classroom-requests.php', [], $ad);
@@ -226,6 +229,7 @@ try {
     check(strpos($body, '<strong>Preferred building / area</strong>SUND – Aksen') !== false, 'planner sees "Preferred building / area: SUND – Aksen"');
     check(preg_match('/<strong>Preferred building \/ area<\/strong>Mærsk 1<br><span class="small">No classroom is registered in this building or area yet/u', $body) === 1, 'planner is told no classroom is registered in "Mærsk 1"');
     check(strpos($body, '<strong>Preferred building / area</strong>No preference') !== false, '"No preference" shown for course A');
+    check(strpos($body, '<strong>Course capacity</strong>150 students') !== false && strpos($body, 'Minimum: ') === false, 'planner sees the course capacity, no "Minimum: 0"');
     $inArea = $roomOption($body, $rid['B'], $aksenRoom['room_number']);
     $outside = $roomOption($body, $rid['B'], $otherRoom['room_number']);
     check(strpos($inArea, '100% match') !== false, "room in SUND – Aksen ranks as full match: $inArea");
@@ -240,9 +244,9 @@ try {
     $alloc = fn(string $key) => $db->query("SELECT classroom_id FROM classroom_allocations WHERE course_id = {$cid[$key]}")->fetchColumn();
     $http('POST', '/admin-classroom-requests.php', $post + ['request_id' => $rid['D'], 'classroom_id' => $aksenRoom['classroom_id']], $ad);
     check((int)$alloc('D') === (int)$aksenRoom['classroom_id'], 'Gydehutten preference, allocated in SUND – Aksen (0% building match no longer blocks)');
-    $http('POST', '/admin-classroom-requests.php', $post + ['request_id' => $rid['B'], 'classroom_id' => $otherRoom['classroom_id'], 'preferred_index' => 1], $ad);
+    $http('POST', '/admin-classroom-requests.php', ['request_id' => $rid['B'], 'classroom_id' => $otherRoom['classroom_id'], 'preferred_index' => 1] + $post, $ad);
     check((int)$alloc('B') === (int)$otherRoom['classroom_id'], 'SUND – Aksen preference, alternative room allocated');
-    $small = $db->query("SELECT classroom_id FROM classrooms WHERE is_active AND capacity < 100 ORDER BY capacity LIMIT 1")->fetchColumn();
+    $small = $db->query("SELECT classroom_id FROM classrooms WHERE is_active AND capacity < 200 ORDER BY capacity LIMIT 1")->fetchColumn();
     if ($small) {
         [, $body] = $http('POST', '/admin-classroom-requests.php', $post + ['request_id' => $rid['C'], 'classroom_id' => $small], $ad);
         check(strpos($body, 'at least 50% of the capacity and equipment requirements') !== false && $alloc('C') === false, 'capacity rule still applies: too small a room is refused');
@@ -253,8 +257,9 @@ try {
     [$code, $body] = $http('GET', '/admin-change-requests.php', [], $ad);
     check($code === 200 && $clean($body) && strpos($body, 'Preferred building / area: SUND – Aksen') !== false, 'change request page shows the building / area');
     $changeId = (int)$db->query("SELECT request_id FROM requirement_change_requests WHERE course_id = {$cid['B']}")->fetchColumn();
-    $http('POST', '/admin-change-requests.php', ['csrf_token' => $csrf($body), 'action' => 'approve_classroom_change', 'request_id' => $changeId, 'classroom_id' => $aksenRoom['classroom_id'], 'time_index' => -1, 'admin_response' => 'ok'], $ad);
-    check((int)$alloc('B') === (int)$aksenRoom['classroom_id'], 'classroom change into the preferred area approved');
+    [, $body] = $http('POST', '/admin-change-requests.php', ['csrf_token' => $csrf($body), 'action' => 'approve_classroom_change', 'request_id' => $changeId, 'classroom_id' => $aksenRoom['classroom_id'], 'time_index' => 0, 'admin_response' => 'ok'], $ad);
+    preg_match('/class="[^"]*(?:alert|message)[^"]*"[^>]*>(.*?)<\/div>/s', $body, $flash);
+    check((int)$alloc('B') === (int)$aksenRoom['classroom_id'], 'classroom change into the preferred area approved', trim(strip_tags($flash[1] ?? substr(strip_tags($body), 0, 300))));
 
     $log = (string)@file_get_contents($tmpApp . '/server.log');
     check(!preg_match('/PHP (Fatal|Warning|Notice|Deprecated)/', $log), 'no PHP errors in the server log', substr($log, 0, 400));
