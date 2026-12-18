@@ -15,6 +15,7 @@ if (($_SESSION['role'] ?? '') !== 'Admin') {
 $adminName = $_SESSION['full_name'] ?? 'Administrator';
 $message = '';
 $messageType = 'success';
+$facultyOptions = ['SDU-TEK', 'SDU-HUM', 'SDU-SUND', 'SDU-NAT', 'SDU-SAMF', 'SDU-BS'];
 
 function e($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -36,10 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = $_POST['password'] ?? '';
         $confirmPassword = $_POST['confirm_password'] ?? '';
 
-        $allowedDepartments = [
-            'CSE',
-            'Department of Mathematics and Computer Science'
-        ];
+        $allowedDepartments = $facultyOptions;
 
         if ($fullName === '' || $username === '' || $email === '' || $department === '' || $password === '') {
             $message = 'Please fill in all fields.';
@@ -48,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Please enter a valid email address.';
             $messageType = 'error';
         } elseif (!in_array($department, $allowedDepartments, true)) {
-            $message = 'Please select a valid department.';
+            $message = 'Please select a valid faculty.';
             $messageType = 'error';
         } elseif (strlen($password) < 8) {
             $message = 'Password must be at least 8 characters long.';
@@ -208,11 +206,12 @@ th{background:#f2f5f9;color:#183153}
 <input type="email" id="email" name="email" maxlength="254" required value="<?= e($_POST['email'] ?? '') ?>">
 </div>
 <div class="field">
-<label for="department">Department</label>
+<label for="department">Faculty</label>
 <select id="department" name="department" required>
-<option value="">Select department</option>
-<option value="CSE" <?= (($_POST['department'] ?? '') === 'CSE') ? 'selected' : '' ?>>CSE</option>
-<option value="Department of Mathematics and Computer Science" <?= (($_POST['department'] ?? '') === 'Department of Mathematics and Computer Science') ? 'selected' : '' ?>>Department of Mathematics and Computer Science</option>
+<option value="">Select faculty</option>
+<?php foreach ($facultyOptions as $facultyOption): ?>
+<option value="<?= e($facultyOption) ?>" <?= (($_POST['department'] ?? '') === $facultyOption) ? 'selected' : '' ?>><?= e($facultyOption) ?></option>
+<?php endforeach; ?>
 </select>
 </div>
 <div class="field">
@@ -236,7 +235,7 @@ th{background:#f2f5f9;color:#183153}
 <p class="hint">Lecturer accounts currently registered in the system.</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Full Name</th><th>Username</th><th>Email</th><th>Department</th></tr></thead>
+<thead><tr><th>Full Name</th><th>Username</th><th>Email</th><th>Faculty</th></tr></thead>
 <tbody>
 <?php if (!$lecturers): ?>
 <tr><td colspan="4" class="empty">No lecturer accounts found.</td></tr>

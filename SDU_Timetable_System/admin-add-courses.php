@@ -23,8 +23,11 @@ $courseCode = '';
 $courseName = '';
 $department = '';
 $termNumber = '';
+$batch = '';
+$education = '';
+$batchOptions = ['Bachelor', 'Master'];
 $courseType = '';
-$departmentOptions = ['CSE', 'Department of Mathematics and Computer Science'];
+$departmentOptions = ['SDU-TEK', 'SDU-HUM', 'SDU-SUND', 'SDU-NAT', 'SDU-SAMF', 'SDU-BS'];
 $credits = '';
 $studentCapacity = '';
 $semesterInput = '';
@@ -35,26 +38,26 @@ function e($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
-/* Store semester codes as Autumn-F26 or Winter-E27. */
+/* Store semester codes as Autumn-E26 (Autumn / Winter) or Spring-F27 (Spring / Summer): E = efterår, F = forår. */
 function makeSemesterCode(string $termInput, string $yearInput): ?string {
     $termInput = strtolower(trim($termInput));
-    $term = in_array($termInput, ['autumn', 'fall', 'autumn/fall'], true) ? 'Autumn'
-        : ($termInput === 'winter' ? 'Winter' : null);
+    $term = in_array($termInput, ['autumn', 'fall', 'autumn/fall', 'autumn/winter'], true) ? 'Autumn'
+        : (in_array($termInput, ['spring', 'winter', 'spring/summer'], true) ? 'Spring' : null);
     if ($term === null || !preg_match('/^\d{2}$/', $yearInput)) return null;
-    $letter = $term === 'Winter' ? 'E' : 'F';
+    $letter = $term === 'Spring' ? 'F' : 'E';
     return $term . '-' . $letter . $yearInput;
 }
 
 /* Bulk semester setup: the admin selects which catalog courses will be offered. */
 function semesterOrdinal(string $code): ?int {
-    if (!preg_match('/^(Autumn-F|Winter-E)(\d{2})$/', $code, $m)) return null;
+    if (!preg_match('/^(Autumn-E|Spring-F)(\d{2})$/', $code, $m)) return null;
     $year = 2000 + (int)$m[2];
-    $termRank = $m[1] === 'Winter-E' ? 0 : 1;
+    $termRank = $m[1] === 'Spring-F' ? 0 : 1;
     return $year * 2 + $termRank;
 }
 function currentSemesterCode(): string {
     $year = (int)date('y');
-    return ((int)date('n') >= 8) ? 'Autumn-F' . sprintf('%02d', $year) : 'Winter-E' . sprintf('%02d', $year);
+    return ((int)date('n') >= 8) ? 'Autumn-E' . sprintf('%02d', $year) : 'Spring-F' . sprintf('%02d', $year);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk_semester_setup') {
@@ -87,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk_
             $allStmt = $pdo->query('SELECT course_id FROM courses ORDER BY course_code');
             $allIds = array_map('intval', $allStmt->fetchAll(PDO::FETCH_COLUMN));
             $selectedIds = array_values(array_intersect($selectedIds, $allIds));
-            $findOffering = $pdo->prepare("SELECT offering_id FROM course_offerings WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ? LIMIT 1");
+            $findOffering = $pdo->prepare("SELECT offering_id FROM course_offerings WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester,2) WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester,2) ELSE semester END) = ? LIMIT 1");
             $updateOffering = $pdo->prepare("UPDATE course_offerings SET is_muted = ?, student_capacity = COALESCE(?, student_capacity) WHERE offering_id = ?");
             $insertOffering = $pdo->prepare("INSERT INTO course_offerings (course_id, semester, is_muted, student_capacity) VALUES (?, ?, ?, ?)");
             foreach ($allIds as $id) {
@@ -115,6 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
     $courseName = trim($_POST['course_name'] ?? '');
     $department = trim($_POST['department'] ?? '');
     $termNumber = trim($_POST['term_number'] ?? '');
+    $batch = trim($_POST['batch'] ?? '');
+    $education = trim(preg_replace('/\s+/u', ' ', (string)($_POST['education'] ?? '')) ?? '');
     $courseType = trim($_POST['course_type'] ?? '');
     $credits = trim($_POST['credits'] ?? '');
     $studentCapacity = trim($_POST['student_capacity'] ?? '');
@@ -126,17 +131,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
     if (!hash_equals($csrfToken, $postedToken)) {
         $message = 'The form expired. Please refresh the page and try again.';
         $messageType = 'error';
-    } elseif ($courseCode === '' || $courseName === '' || $department === '' || $termNumber === '' || $courseType === '' || $credits === '' || $studentCapacity === '' || $semester === null) {
-        $message = 'Please fill in all fields and choose a valid term and year.';
+    } elseif ($courseCode === '' || $courseName === '' || $department === '' || $termNumber === '' || $batch === '' || $education === '' || $courseType === '' || $credits === '' || $studentCapacity === '' || $semester === null) {
+        $message = 'Please fill in all fields and choose a valid period and year.';
         $messageType = 'error';
     } elseif (!preg_match('/^[A-Z0-9][A-Z0-9_-]{1,19}$/', $courseCode)) {
         $message = 'Course code must be 2–20 characters and may contain letters, numbers, hyphens, or underscores.';
         $messageType = 'error';
     } elseif (strlen($courseName) > 200 || strlen($department) > 150) {
-        $message = 'Course name or department is too long.';
+        $message = 'Course name or faculty is too long.';
+        $messageType = 'error';
+    } elseif (!in_array($department, $departmentOptions, true)) {
+        $message = 'Please select a valid faculty.';
         $messageType = 'error';
     } elseif (filter_var($termNumber, FILTER_VALIDATE_INT) === false || (int)$termNumber < 1 || (int)$termNumber > 6) {
-        $message = 'Choose an academic term from 1 to 6.';
+        $message = 'Choose an academic semester from 1 to 6.';
+        $messageType = 'error';
+    } elseif (!in_array($batch, $batchOptions, true)) {
+        $message = 'Choose Bachelor or Master for the batch.';
+        $messageType = 'error';
+    } elseif (mb_strlen($education) > 150) {
+        $message = 'Education must be 150 characters or fewer.';
         $messageType = 'error';
     } elseif (!in_array($courseType, ['Mandatory', 'Elective'], true)) {
         $message = 'Choose Mandatory or Elective for the course type.';
@@ -163,16 +177,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'bulk_
                     throw new RuntimeException('This course code already exists with different course details. Please use the existing details or choose another course code.');
                 }
                 $courseId = (int)$existingCourse['course_id'];
-                $updateClassification = $pdo->prepare("UPDATE courses SET department = ?, term_number = ?, course_type = ? WHERE course_id = ?");
-                $updateClassification->execute([$department, (int)$termNumber, $courseType, $courseId]);
+                $updateClassification = $pdo->prepare("UPDATE courses SET department = ?, term_number = ?, batch = ?, education = ?, course_type = ? WHERE course_id = ?");
+                $updateClassification->execute([$department, (int)$termNumber, $batch, $education, $courseType, $courseId]);
             } else {
-                $insertCourse = $pdo->prepare("INSERT INTO courses (course_code, course_name, department, credits, term_number, course_type) VALUES (?, ?, ?, ?, ?, ?) RETURNING course_id");
-                $insertCourse->execute([$courseCode, $courseName, $department, (int)$credits, (int)$termNumber, $courseType]);
+                $insertCourse = $pdo->prepare("INSERT INTO courses (course_code, course_name, department, credits, term_number, batch, education, course_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING course_id");
+                $insertCourse->execute([$courseCode, $courseName, $department, (int)$credits, (int)$termNumber, $batch, $education, $courseType]);
                 $courseId = (int)$insertCourse->fetchColumn();
             }
 
             // This table records which semester(s) the catalog course is offered in.
-            $findOffering = $pdo->prepare("SELECT 1 FROM course_offerings WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ? LIMIT 1");
+            $findOffering = $pdo->prepare("SELECT 1 FROM course_offerings WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester,2) WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester,2) ELSE semester END) = ? LIMIT 1");
             $findOffering->execute([$courseId, $semester]);
             if ($findOffering->fetchColumn()) {
                 throw new RuntimeException('This course is already listed for ' . $semester . '.');
@@ -234,22 +248,30 @@ $bulkCourses = $pdo->query("SELECT c.course_id, c.course_code, c.course_name, c.
                     <input id="course_name" name="course_name" type="text" maxlength="200" required value="<?= e($courseName) ?>" placeholder="Enter course name">
                 </div>
                 <div class="field">
-                    <label for="department">Department</label>
-                    <input id="department" name="department" type="text" list="departmentSuggestions" maxlength="150" required value="<?= e($department) ?>" placeholder="Enter or select a department">
-                    <datalist id="departmentSuggestions">
+                    <label for="department">Faculty</label>
+                    <select id="department" name="department" required>
+                        <option value="">Select faculty</option>
                         <?php foreach ($departmentOptions as $departmentOption): ?>
-                            <option value="<?= e($departmentOption) ?>">
+                            <option value="<?= e($departmentOption) ?>" <?= $department === $departmentOption ? 'selected' : '' ?>><?= e($departmentOption) ?></option>
                         <?php endforeach; ?>
-                    </datalist>
-                    <div class="hint">Start typing to see department suggestions, or enter another department.</div>
+                    </select>
                 </div>
                 <div class="field">
-                    <label for="term_number">Academic Term</label>
+                    <label for="term_number">Academic Semester</label>
                     <select id="term_number" name="term_number" required>
-                        <option value="">Select term</option>
+                        <option value="">Select semester</option>
                         <?php for ($academicTerm = 1; $academicTerm <= 6; $academicTerm++): ?>
-                            <option value="<?= $academicTerm ?>" <?= (string)$termNumber === (string)$academicTerm ? 'selected' : '' ?>>Term <?= $academicTerm ?></option>
+                            <option value="<?= $academicTerm ?>" <?= (string)$termNumber === (string)$academicTerm ? 'selected' : '' ?>><?= $academicTerm ?>. Semester</option>
                         <?php endfor; ?>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="batch">Batch</label>
+                    <select id="batch" name="batch" required>
+                        <option value="">Select batch</option>
+                        <?php foreach ($batchOptions as $batchOption): ?>
+                            <option value="<?= e($batchOption) ?>" <?= $batch === $batchOption ? 'selected' : '' ?>><?= e($batchOption) ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="field">
@@ -259,6 +281,10 @@ $bulkCourses = $pdo->query("SELECT c.course_id, c.course_code, c.course_name, c.
                         <option value="Mandatory" <?= $courseType === 'Mandatory' ? 'selected' : '' ?>>Mandatory</option>
                         <option value="Elective" <?= $courseType === 'Elective' ? 'selected' : '' ?>>Elective</option>
                     </select>
+                </div>
+                <div class="field full">
+                    <label for="education">Education</label>
+                    <input id="education" name="education" type="text" maxlength="150" required value="<?= e($education) ?>" placeholder="e.g. Software Engineering">
                 </div>
                 <div class="field">
                     <label for="credits">Credits</label>
@@ -270,10 +296,10 @@ $bulkCourses = $pdo->query("SELECT c.course_id, c.course_code, c.course_name, c.
                     <div class="hint">Expected number of students for this course offering.</div>
                 </div>
                 <div class="field">
-                    <label for="term">Term</label>
+                    <label for="term">Period</label>
                     <select id="term" name="term" required>
-                        <option value="Autumn" <?= in_array(strtolower($selectedTerm), ['autumn','fall','autumn/fall'], true) ? 'selected' : '' ?>>Autumn / Fall</option>
-                        <option value="Winter" <?= strtolower($selectedTerm) === 'winter' ? 'selected' : '' ?>>Winter</option>
+                        <option value="Autumn" <?= in_array(strtolower($selectedTerm), ['autumn','fall','autumn/fall'], true) ? 'selected' : '' ?>>Autumn / Winter</option>
+                        <option value="Spring" <?= in_array(strtolower($selectedTerm), ['spring','winter'], true) ? 'selected' : '' ?>>Spring / Summer</option>
                     </select>
                 </div>
                 <div class="field">
@@ -283,9 +309,9 @@ $bulkCourses = $pdo->query("SELECT c.course_id, c.course_code, c.course_name, c.
                             <option value="<?= e($yy) ?>" <?= $selectedYear === $yy ? 'selected' : '' ?>><?= $year ?></option>
                         <?php endfor; ?>
                     </select>
-                    <div class="hint">Saved as Autumn-F26 or Winter-E27.</div>
+                    <div class="hint">Saved as e.g. Autumn-E26 or Spring-F27.</div>
                 </div>
-                <div class="field full"><span class="semester-preview" id="semesterPreview">Autumn-F<?= e($selectedYear) ?></span></div>
+                <div class="field full"><span class="semester-preview" id="semesterPreview"><?= e(makeSemesterCode($selectedTerm, $selectedYear) ?? ('Autumn-E' . $selectedYear)) ?></span></div>
             </div>
             <div class="actions">
                 <a class="button secondary" href="admin-all-courses.php">Cancel</a>
@@ -300,10 +326,10 @@ $bulkCourses = $pdo->query("SELECT c.course_id, c.course_code, c.course_name, c.
   <form method="POST" action="admin-add-courses.php" id="bulkSemesterForm">
    <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>"><input type="hidden" name="action" value="bulk_semester_setup">
    <div class="bulk-grid">
-    <div class="field"><label for="bulkTerm">Term</label><select id="bulkTerm" name="bulk_term" required><option value="Winter">Winter</option><option value="Autumn">Autumn / Fall</option></select></div>
-    <div class="field"><label for="bulkYear">Year</label><select id="bulkYear" name="bulk_year" required><?php for ($y=(int)date('Y'); $y<=((int)date('Y')+8); $y++): ?><option value="<?= e(substr((string)$y,-2)) ?>"><?= $y ?></option><?php endfor; ?></select><div class="hint">Only upcoming semesters can be saved. Format: Winter-E27 / Autumn-F27.</div></div>
+    <div class="field"><label for="bulkTerm">Period</label><select id="bulkTerm" name="bulk_term" required><option value="Spring">Spring / Summer</option><option value="Autumn">Autumn / Winter</option></select></div>
+    <div class="field"><label for="bulkYear">Year</label><select id="bulkYear" name="bulk_year" required><?php for ($y=(int)date('Y'); $y<=((int)date('Y')+8); $y++): ?><option value="<?= e(substr((string)$y,-2)) ?>"><?= $y ?></option><?php endfor; ?></select><div class="hint">Only upcoming semesters can be saved. Saved as e.g. Spring-F27 or Autumn-E27.</div></div>
    </div>
-   <div class="semester-preview" id="bulkSemesterPreview">Winter-E<?= e(date('y')) ?></div>
+   <div class="semester-preview" id="bulkSemesterPreview">Spring-F<?= e(date('y')) ?></div>
    <div class="bulk-list-tools"><strong><span id="bulkSelectedCount"><?= count($bulkCourses) ?></span> of <?= count($bulkCourses) ?> selected</strong><label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin:0"><input type="checkbox" id="bulkSelectAll" checked style="width:auto"> Select all</label></div>
    <div class="bulk-course-list" id="bulkCourseList">
    <?php foreach ($bulkCourses as $bc): ?><div class="bulk-course"><label style="display:flex;gap:10px;align-items:flex-start;margin:0;flex:1"><input type="checkbox" name="offered_course_ids[]" value="<?= (int)$bc['course_id'] ?>" checked><span><strong><?= e($bc['course_code']) ?> — <?= e($bc['course_name']) ?></strong><small><?= e($bc['department'] ?? '') ?> · <?= e($bc['credits'] ?? '') ?> credits</small></span></label><div style="width:115px;flex-shrink:0"><label class="hint" for="bulk-capacity-<?= (int)$bc['course_id'] ?>">Capacity</label><input id="bulk-capacity-<?= (int)$bc['course_id'] ?>" type="number" name="offering_capacity[<?= (int)$bc['course_id'] ?>]" min="1" max="10000" step="1" value="<?= e($bc['default_capacity'] ?? '') ?>" placeholder="Students" style="width:100%;padding:8px;border:1px solid #cbd5df;border-radius:6px"></div></div><?php endforeach; ?>
@@ -318,7 +344,7 @@ const bulkModal = document.getElementById('bulkSemesterModal');
 function openBulkModal(){bulkModal.classList.add('open');document.body.style.overflow='hidden';updateBulkPreview();}
 function closeBulkModal(){bulkModal.classList.remove('open');document.body.style.overflow='';}
 const bulkTerm=document.getElementById('bulkTerm'), bulkYear=document.getElementById('bulkYear'), bulkPreview=document.getElementById('bulkSemesterPreview');
-function updateBulkPreview(){const now=new Date();const cur=(now.getMonth()+1>=8?'Autumn-F':'Winter-E')+String(now.getFullYear()).slice(-2);const ord=x=>{const m=x.match(/^(Autumn-F|Winter-E)(\d{2})$/);return m?Number(m[2])*2+(m[1]==='Winter-E'?0:1):-1};[...bulkYear.options].forEach(o=>{const yy=Number(o.value),winter='Winter-E'+o.value,autumn='Autumn-F'+o.value;o.disabled=ord(winter)<=ord(cur)&&ord(autumn)<=ord(cur);});[...bulkTerm.options].forEach(o=>{const code=(o.value==='Winter'?'Winter-E':'Autumn-F')+bulkYear.value;o.disabled=ord(code)<=ord(cur);});if(bulkTerm.selectedOptions[0]?.disabled){const available=[...bulkTerm.options].find(o=>!o.disabled);if(available)bulkTerm.value=available.value;}const code=(bulkTerm.value==='Winter'?'Winter-E':'Autumn-F')+bulkYear.value;bulkPreview.textContent=code;const invalid=ord(code)<=ord(cur);document.getElementById('bulkSubmit').disabled=invalid;document.getElementById('bulkSubmit').title=invalid?'Select a future semester':'Create the semester offering';}
+function updateBulkPreview(){const now=new Date();const cur=(now.getMonth()+1>=8?'Autumn-E':'Spring-F')+String(now.getFullYear()).slice(-2);const ord=x=>{const m=x.match(/^(Autumn-E|Spring-F)(\d{2})$/);return m?Number(m[2])*2+(m[1]==='Spring-F'?0:1):-1};[...bulkYear.options].forEach(o=>{const yy=Number(o.value),winter='Spring-F'+o.value,autumn='Autumn-E'+o.value;o.disabled=ord(winter)<=ord(cur)&&ord(autumn)<=ord(cur);});[...bulkTerm.options].forEach(o=>{const code=(o.value==='Spring'?'Spring-F':'Autumn-E')+bulkYear.value;o.disabled=ord(code)<=ord(cur);});if(bulkTerm.selectedOptions[0]?.disabled){const available=[...bulkTerm.options].find(o=>!o.disabled);if(available)bulkTerm.value=available.value;}const code=(bulkTerm.value==='Spring'?'Spring-F':'Autumn-E')+bulkYear.value;bulkPreview.textContent=code;const invalid=ord(code)<=ord(cur);document.getElementById('bulkSubmit').disabled=invalid;document.getElementById('bulkSubmit').title=invalid?'Select a future semester':'Create the semester offering';}
 bulkTerm.addEventListener('change',updateBulkPreview);bulkYear.addEventListener('change',updateBulkPreview);
 const bulkChecks=[...document.querySelectorAll('#bulkCourseList input[type=checkbox]')], bulkAll=document.getElementById('bulkSelectAll');
 function updateBulkCount(){const n=bulkChecks.filter(c=>c.checked).length;document.getElementById('bulkSelectedCount').textContent=n;bulkAll.checked=n===bulkChecks.length;bulkAll.indeterminate=n>0&&n<bulkChecks.length;}
@@ -330,7 +356,7 @@ const termSelect = document.getElementById('term');
 const yearSelect = document.getElementById('year');
 const semesterPreview = document.getElementById('semesterPreview');
 function updateSemesterPreview() {
-    const term = termSelect.value === 'Winter' ? 'Winter-E' : 'Autumn-F';
+    const term = termSelect.value === 'Spring' ? 'Spring-F' : 'Autumn-E';
     semesterPreview.textContent = term + yearSelect.value;
 }
 termSelect.addEventListener('change', updateSemesterPreview);

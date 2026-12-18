@@ -277,7 +277,7 @@ $createdAt = $lecturer["created_at"]
                     <span class="detail-value"><?= e($lecturer["email"] ?: "Not provided") ?></span>
                 </div>
                 <div class="detail">
-                    <span class="detail-label">Department</span>
+                    <span class="detail-label">Faculty</span>
                     <span class="detail-value"><?= e($lecturer["department"] ?: "Not provided") ?></span>
                 </div>
                 

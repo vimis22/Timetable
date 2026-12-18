@@ -15,6 +15,7 @@ if (($_SESSION['role'] ?? '') !== 'Admin') {
 $adminName = $_SESSION['full_name'] ?? 'Administrator';
 $message = '';
 $messageType = 'success';
+$facultyOptions = ['SDU-TEK', 'SDU-HUM', 'SDU-SUND', 'SDU-NAT', 'SDU-SAMF', 'SDU-BS'];
 
 function e($value): string {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
@@ -118,6 +119,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $message = 'Please enter a valid email address.';
             $messageType = 'error';
+        } elseif (!in_array($department, $facultyOptions, true)) {
+            $message = 'Please select a valid faculty.';
+            $messageType = 'error';
         } elseif (strlen($password) < 8) {
             $message = 'Password must be at least 8 characters long.';
             $messageType = 'error';
@@ -198,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Load all lecturer accounts, then apply the list's department and search filters.
+// Load all lecturer accounts, then apply the list's faculty and search filters.
 $allLecturers = [];
 try {
     $lecturerStmt = $pdo->prepare("
@@ -216,7 +220,8 @@ try {
 $departmentFilter = trim($_GET['department_filter'] ?? '');
 $lecturerSearch = trim($_GET['lecturer_search'] ?? '');
 
-$departmentOptions = [];
+// The six SDU faculties, plus any other value still stored on a lecturer account.
+$departmentOptions = array_combine($facultyOptions, $facultyOptions);
 foreach ($allLecturers as $lecturer) {
     $dept = trim((string)($lecturer['department'] ?? ''));
     if ($dept !== '') {
@@ -224,7 +229,6 @@ foreach ($allLecturers as $lecturer) {
     }
 }
 $departmentOptions = array_values($departmentOptions);
-sort($departmentOptions, SORT_NATURAL | SORT_FLAG_CASE);
 
 $lecturers = array_values(array_filter($allLecturers, function ($lecturer) use ($departmentFilter, $lecturerSearch) {
     $lecturerDepartment = trim((string)($lecturer['department'] ?? ''));
@@ -263,12 +267,12 @@ try {
         LEFT JOIN classroom_allocations ca
           ON ca.course_id = lc.course_id
          AND (CASE
-            WHEN ca.semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(ca.semester, 2)
-            WHEN ca.semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(ca.semester, 2)
+            WHEN ca.semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(ca.semester, 2)
+            WHEN ca.semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(ca.semester, 2)
             ELSE ca.semester
          END) = (CASE
-            WHEN lc.semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(lc.semester, 2)
-            WHEN lc.semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(lc.semester, 2)
+            WHEN lc.semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(lc.semester, 2)
+            WHEN lc.semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(lc.semester, 2)
             ELSE lc.semester
          END)
         LEFT JOIN classrooms cl ON cl.classroom_id = ca.classroom_id
@@ -282,10 +286,10 @@ try {
         if ($term === '') $term = 'Term not specified';
 
         // Normalize common semester spellings to the display format used by the system.
-        if (preg_match('/^(autumn|fall)([ -]?f)?[ -]?(\\d{2})$/i', $term, $m)) {
-            $term = 'Autumn-F' . $m[3];
-        } elseif (preg_match('/^winter([ -]?e)?[ -]?(\\d{2})$/i', $term, $m)) {
-            $term = 'Winter-E' . $m[2];
+        if (preg_match('/^(autumn|fall)([ -]?[ef])?[ -]?(\\d{2})$/i', $term, $m)) {
+            $term = 'Autumn-E' . $m[3];
+        } elseif (preg_match('/^(spring|winter)([ -]?[ef])?[ -]?(\\d{2})$/i', $term, $m)) {
+            $term = 'Spring-F' . $m[3];
         }
 
         if (!isset($lecturerCourseDetails[$lecturerId][$term])) {
@@ -471,16 +475,13 @@ th{background:#f2f5f9;color:#183153}
 <input type="email" id="email" name="email" maxlength="254" required value="<?= e($_POST['email'] ?? '') ?>">
 </div>
 <div class="field">
-<label for="department">Department</label>
-<input type="text" id="department" name="department" list="departmentSuggestions" maxlength="120"
-       placeholder="Enter or select a department" required value="<?= e($_POST['department'] ?? '') ?>">
-<datalist id="departmentSuggestions">
-<option value="CSE">
-<option value="Department of Mathematics and Computer Science">
-<?php foreach ($departmentOptions as $departmentOption): ?>
-<option value="<?= e($departmentOption) ?>">
+<label for="department">Faculty</label>
+<select id="department" name="department" required>
+<option value="">Select faculty</option>
+<?php foreach ($facultyOptions as $facultyOption): ?>
+<option value="<?= e($facultyOption) ?>" <?= (($_POST['department'] ?? '') === $facultyOption) ? 'selected' : '' ?>><?= e($facultyOption) ?></option>
 <?php endforeach; ?>
-</datalist>
+</select>
 </div>
 <div class="field">
 <label for="password">Password</label>
@@ -501,13 +502,13 @@ th{background:#f2f5f9;color:#183153}
 
 <section class="panel">
 <h2>Lecturers List (<?= count($lecturers) ?> of <?= count($allLecturers) ?>)</h2>
-<p class="hint">Filter by department or search lecturer names and email addresses. Search suggestions appear as you type.</p>
+<p class="hint">Filter by faculty or search lecturer names and email addresses. Search suggestions appear as you type.</p>
 
 <form method="get" class="list-filters">
 <div class="field">
-<label for="department_filter">Filter by Department</label>
+<label for="department_filter">Filter by Faculty</label>
 <select id="department_filter" name="department_filter">
-<option value="">All Departments</option>
+<option value="">All Faculties</option>
 <?php foreach ($departmentOptions as $departmentOption): ?>
 <option value="<?= e($departmentOption) ?>" <?= strcasecmp($departmentFilter, $departmentOption) === 0 ? 'selected' : '' ?>><?= e($departmentOption) ?></option>
 <?php endforeach; ?>
@@ -531,7 +532,7 @@ th{background:#f2f5f9;color:#183153}
 </form>
 
 <?php if (!$lecturers): ?>
-<div class="empty-classrooms">No lecturers match the selected department or search.</div>
+<div class="empty-classrooms">No lecturers match the selected faculty or search.</div>
 <?php else: ?>
 <div class="lecturer-card-grid">
 <?php foreach ($lecturers as $lecturer): ?>
@@ -540,7 +541,7 @@ th{background:#f2f5f9;color:#183153}
         data-lecturer-name="<?= e($lecturer['full_name'] ?? '') ?>">
 <span class="lecturer-card-name"><?= e($lecturer['full_name'] ?? '') ?></span>
 <span class="lecturer-card-email"><?= e($lecturer['email'] ?? '') ?></span>
-<span class="lecturer-card-department"><?= e($lecturer['department'] ?? 'Department not assigned') ?></span>
+<span class="lecturer-card-department"><?= e($lecturer['department'] ?? 'Faculty not assigned') ?></span>
 </button>
 <?php endforeach; ?>
 </div>

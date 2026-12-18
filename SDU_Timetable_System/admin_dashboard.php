@@ -45,6 +45,6 @@ function e($value): string {
 <div class="card"><h3>Requests Modification</h3><p>Review lecturers' requests to change their submitted classroom or preferred times.</p><a class="card-button" href="admin-change-requests.php">Review Requests</a></div>
 <div class="card"><h3>Alloc. Classroom Requests</h3><p>Review lecturer classroom requests, compare matching room suggestions, and allocate a classroom at a preferred time.</p><a class="card-button" href="admin-classroom-requests.php">Allocate Classroom</a></div>
 <div class="card"><h3>All Classrooms</h3><p>Browse all classrooms by building, search for a room, and select a classroom button.</p><a class="card-button" href="admin-all-classrooms.php">View All Classrooms</a></div>
-<div class="card"><h3>Lecturers List</h3><p>Create lecturer accounts, enter their name, username, email, department and password, and view the lecturer list.</p><a class="card-button" href="admin-lecturers.php">Lecturers List</a></div>
+<div class="card"><h3>Lecturers List</h3><p>Create lecturer accounts, enter their name, username, email, faculty and password, and view the lecturer list.</p><a class="card-button" href="admin-lecturers.php">Lecturers List</a></div>
 <div class="card"><h3>System Management</h3><p>Manage system settings, including the course requirement submission deadline.</p><a class="card-button" href="admin-system-management.php">System Management</a></div>
 </div></div></body></html>

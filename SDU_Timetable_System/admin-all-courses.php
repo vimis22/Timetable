@@ -23,13 +23,14 @@ if (empty($_SESSION['admin_courses_csrf'])) {
     $_SESSION['admin_courses_csrf'] = bin2hex(random_bytes(32));
 }
 $csrfToken = $_SESSION['admin_courses_csrf'];
-$departmentOptions = ['CSE', 'Department of Mathematics and Computer Science'];
+$departmentOptions = ['SDU-TEK', 'SDU-HUM', 'SDU-SUND', 'SDU-NAT', 'SDU-SAMF', 'SDU-BS'];
 
 /* Semester list comes from course offerings, so unassigned courses are included too. */
 function canonicalSemester(string $value): string {
     $value = trim($value);
-    if (preg_match('/^(autumn|fall)(?:\s*[- ]?f)?\s*[- ]?(\d{2})$/i', $value, $m)) return 'Autumn-F' . $m[2];
-    if (preg_match('/^winter(?:\s*[- ]?e)?\s*[- ]?(\d{2})$/i', $value, $m)) return 'Winter-E' . $m[1];
+    // E = efterår (Autumn / Winter), F = forår (Spring / Summer). Old codes Autumn-F26 / Winter-E27 are mapped too.
+    if (preg_match('/^(autumn|fall)(?:\s*[- ]?[ef])?\s*[- ]?(\d{2})$/i', $value, $m)) return 'Autumn-E' . $m[2];
+    if (preg_match('/^(?:spring|winter)(?:\s*[- ]?[ef])?\s*[- ]?(\d{2})$/i', $value, $m)) return 'Spring-F' . $m[1];
     return $value;
 }
 
@@ -44,10 +45,10 @@ try {
     // The course_offerings migration must be run before using this page.
 }
 $semesterOptions = array_values($semesterOptions);
-if (empty($semesterOptions)) $semesterOptions = ['Autumn-F26'];
+if (empty($semesterOptions)) $semesterOptions = ['Autumn-E26'];
 
-$requestedSemester = canonicalSemester(trim($_GET['semester'] ?? 'Autumn-F26'));
-$selectedSemester = in_array($requestedSemester, $semesterOptions, true) ? $requestedSemester : ($semesterOptions[0] ?? 'Autumn-F26');
+$requestedSemester = canonicalSemester(trim($_GET['semester'] ?? 'Autumn-E26'));
+$selectedSemester = in_array($requestedSemester, $semesterOptions, true) ? $requestedSemester : ($semesterOptions[0] ?? 'Autumn-E26');
 
 /* Update catalog course details from the course details popup. */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_course_details') {
@@ -58,6 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     $courseName = trim((string)($_POST['course_name'] ?? ''));
     $department = trim((string)($_POST['department'] ?? ''));
     $termNumberRaw = trim((string)($_POST['term_number'] ?? ''));
+    $batch = trim((string)($_POST['batch'] ?? ''));
+    $education = trim(preg_replace('/\s+/u', ' ', (string)($_POST['education'] ?? '')) ?? '');
     $courseType = trim((string)($_POST['course_type'] ?? ''));
     $creditsRaw = trim((string)($_POST['credits'] ?? ''));
 
@@ -73,8 +76,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     } elseif (strlen($courseCode) > 50 || strlen($courseName) > 255 || strlen($department) > 150 || strlen($courseType) > 100) {
         $_SESSION['admin_courses_message'] = 'One or more course fields are too long.';
         $_SESSION['admin_courses_message_type'] = 'error';
-    } elseif ($termNumberRaw !== '' && (!ctype_digit($termNumberRaw) || (int)$termNumberRaw < 1 || (int)$termNumberRaw > 20)) {
-        $_SESSION['admin_courses_message'] = 'Academic term must be a number between 1 and 20.';
+    } elseif (!in_array($department, $departmentOptions, true)) {
+        $_SESSION['admin_courses_message'] = 'Please select a valid faculty.';
+        $_SESSION['admin_courses_message_type'] = 'error';
+    } elseif ($termNumberRaw !== '' && (!ctype_digit($termNumberRaw) || (int)$termNumberRaw < 1 || (int)$termNumberRaw > 6)) {
+        $_SESSION['admin_courses_message'] = 'Academic semester must be between 1. Semester and 6. Semester.';
+        $_SESSION['admin_courses_message_type'] = 'error';
+    } elseif ($batch !== '' && !in_array($batch, ['Bachelor', 'Master'], true)) {
+        $_SESSION['admin_courses_message'] = 'Batch must be Bachelor or Master.';
+        $_SESSION['admin_courses_message_type'] = 'error';
+    } elseif (mb_strlen($education) > 150) {
+        $_SESSION['admin_courses_message'] = 'Education must be 150 characters or fewer.';
         $_SESSION['admin_courses_message_type'] = 'error';
     } elseif (!is_numeric($creditsRaw) || (float)$creditsRaw <= 0 || (float)$creditsRaw > 30) {
         $_SESSION['admin_courses_message'] = 'Credits must be a number greater than 0 and no more than 30.';
@@ -102,6 +114,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
                        course_name = ?,
                        department = ?,
                        term_number = ?,
+                       batch = ?,
+                       education = ?,
                        course_type = ?,
                        credits = ?
                  WHERE course_id = ?
@@ -111,6 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
                 $courseName,
                 $department,
                 $termNumberRaw === '' ? null : (int)$termNumberRaw,
+                $batch === '' ? null : $batch,
+                $education === '' ? null : $education,
                 $courseType,
                 (float)$creditsRaw,
                 (int)$courseId
@@ -168,11 +184,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'assig
             }
             $courseDepartment = trim((string)($lockedCourse['department'] ?? ''));
             if ($courseDepartment === '') {
-                throw new RuntimeException('Please set the course department before assigning a lecturer.');
+                throw new RuntimeException('Please set the course faculty before assigning a lecturer.');
             }
 
             // A course may only be assigned in a semester where it is offered.
-            $offeringCheck = $pdo->prepare("SELECT 1 FROM course_offerings WHERE course_id = ? AND is_muted = FALSE AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ? LIMIT 1");
+            $offeringCheck = $pdo->prepare("SELECT 1 FROM course_offerings WHERE course_id = ? AND is_muted = FALSE AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester,2) WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester,2) ELSE semester END) = ? LIMIT 1");
             $offeringCheck->execute([$courseId, $selectedSemester]);
             if (!$offeringCheck->fetchColumn()) {
                 throw new RuntimeException('This course is not listed as offered in the selected semester.');
@@ -181,10 +197,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'assig
             $lecturerCheck = $pdo->prepare("SELECT user_id FROM users WHERE user_id = ? AND role_id = 2 AND department = ?");
             $lecturerCheck->execute([$lecturerId, $courseDepartment]);
             if (!$lecturerCheck->fetchColumn()) {
-                throw new RuntimeException('Please choose a lecturer from the course department.');
+                throw new RuntimeException('Please choose a lecturer from the course faculty.');
             }
 
-            $existingAssignment = $pdo->prepare("SELECT user_id FROM lecturer_courses WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ? LIMIT 1");
+            $existingAssignment = $pdo->prepare("SELECT user_id FROM lecturer_courses WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester,2) WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester,2) ELSE semester END) = ? LIMIT 1");
             $existingAssignment->execute([$courseId, $selectedSemester]);
             $existingLecturer = $existingAssignment->fetchColumn();
 
@@ -200,8 +216,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'assig
                     SET user_id = ?, semester = ?
                     WHERE course_id = ?
                       AND (CASE
-                          WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester, 2)
-                          WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester, 2)
+                          WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester, 2)
+                          WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester, 2)
                           ELSE semester
                       END) = ?
                 ");
@@ -248,10 +264,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), 
         $_SESSION['admin_courses_message_type'] = 'error';
     } else {
         try {
-            $offeringUpdate = $pdo->prepare("UPDATE course_offerings SET is_muted = ? WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ?");
+            $offeringUpdate = $pdo->prepare("UPDATE course_offerings SET is_muted = ? WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester,2) WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester,2) ELSE semester END) = ?");
             $targetMutedValue = ($action === 'mute_course') ? 'true' : 'false';
             $offeringUpdate->execute([$targetMutedValue, $courseId, $selectedSemester]);
-            $verifyOffering = $pdo->prepare("SELECT is_muted FROM course_offerings WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ? LIMIT 1");
+            $verifyOffering = $pdo->prepare("SELECT is_muted FROM course_offerings WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester,2) WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester,2) ELSE semester END) = ? LIMIT 1");
             $verifyOffering->execute([$courseId, $selectedSemester]);
             $verifiedMuted = $verifyOffering->fetchColumn();
             $verifiedMuted = in_array(strtolower((string)$verifiedMuted), ['t', 'true', '1'], true);
@@ -364,7 +380,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
         $_SESSION['admin_courses_message_type'] = 'error';
     } else {
         try {
-            $capacityUpdate = $pdo->prepare("UPDATE course_offerings SET student_capacity = ? WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(semester,2) WHEN semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(semester,2) ELSE semester END) = ?");
+            $capacityUpdate = $pdo->prepare("UPDATE course_offerings SET student_capacity = ? WHERE course_id = ? AND (CASE WHEN semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(semester,2) WHEN semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(semester,2) ELSE semester END) = ?");
             $capacityUpdate->execute([(int)$capacity, $courseId, $selectedSemester]);
             if ($capacityUpdate->rowCount() < 1) throw new RuntimeException('The course offering was not found for the selected semester.');
             $_SESSION['admin_courses_message'] = 'Course capacity updated to ' . (int)$capacity . ' students.';
@@ -390,6 +406,8 @@ $coursesStmt = $pdo->prepare("
         c.department,
         c.term_number,
         c.term_parity,
+        c.batch,
+        c.education,
         c.course_type,
         c.credits,
         co.student_capacity,
@@ -403,17 +421,17 @@ $coursesStmt = $pdo->prepare("
     LEFT JOIN lecturer_courses lc
       ON lc.course_id = co.course_id
      AND (CASE
-        WHEN lc.semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(lc.semester, 2)
-        WHEN lc.semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(lc.semester, 2)
+        WHEN lc.semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(lc.semester, 2)
+        WHEN lc.semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(lc.semester, 2)
         ELSE lc.semester END)
        = (CASE
-        WHEN co.semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(co.semester, 2)
-        WHEN co.semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(co.semester, 2)
+        WHEN co.semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(co.semester, 2)
+        WHEN co.semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(co.semester, 2)
         ELSE co.semester END)
     LEFT JOIN users u ON u.user_id = lc.user_id
     WHERE (CASE
-        WHEN co.semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(co.semester, 2)
-        WHEN co.semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(co.semester, 2)
+        WHEN co.semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(co.semester, 2)
+        WHEN co.semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(co.semester, 2)
         ELSE co.semester END) = :semester
       AND co.is_muted = :is_muted
     ORDER BY c.course_id, co.offering_id
@@ -442,8 +460,8 @@ try {
         FROM classroom_allocations ca
         JOIN classrooms cr ON cr.classroom_id = ca.classroom_id
         WHERE (CASE
-            WHEN ca.semester ~* '^(autumn|fall)([ -]?f)?[ -]?[0-9]{2}$' THEN 'Autumn-F' || right(ca.semester, 2)
-            WHEN ca.semester ~* '^winter([ -]?e)?[ -]?[0-9]{2}$' THEN 'Winter-E' || right(ca.semester, 2)
+            WHEN ca.semester ~* '^(autumn|fall)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Autumn-E' || right(ca.semester, 2)
+            WHEN ca.semester ~* '^(spring|winter)([ -]?[ef])?[ -]?[0-9]{2}$' THEN 'Spring-F' || right(ca.semester, 2)
             ELSE ca.semester
         END) = :semester
         ORDER BY
@@ -558,9 +576,9 @@ $unassignedCount = count($courses) - $assignedCount;
         <?php if ($courses): ?>
             <div class="course-filter-search-row">
                 <form class="department-filter" method="get" action="admin-all-courses.php" onsubmit="return false;">
-                    <label for="departmentFilter">Department</label>
-                    <select id="departmentFilter" aria-label="Filter courses by department">
-                        <option value="">All departments</option>
+                    <label for="departmentFilter">Faculty</label>
+                    <select id="departmentFilter" aria-label="Filter courses by faculty">
+                        <option value="">All faculties</option>
                         <?php foreach ($departmentOptions as $departmentOption): ?>
                             <option value="<?= e($departmentOption) ?>"><?= e($departmentOption) ?></option>
                         <?php endforeach; ?>
@@ -578,13 +596,14 @@ $unassignedCount = count($courses) - $assignedCount;
         <?php else: ?>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Course Details</th><th>Department / Course Type</th><th>Credits</th><th>Course Capacity</th><th>Assigned Lecturer</th><th>Status</th><th>Action</th></tr></thead>
+                    <thead><tr><th>Course Details</th><th>Faculty / Batch / Course Type</th><th>Credits</th><th>Course Capacity</th><th>Assigned Lecturer</th><th>Status</th><th>Action</th></tr></thead>
                     <tbody>
                     <?php foreach ($courses as $course): ?>
-                        <tr id="course-row-<?= (int)$course['course_id'] ?>" data-course-search="<?= e(strtolower($course['course_code'] . ' ' . $course['course_name'])) ?>" data-course-department="<?= e($course['department'] ?? '') ?>" data-course-id="<?= (int)$course['course_id'] ?>" data-course-details="<?= e(json_encode(['course_id'=>(int)$course['course_id'],'course_code'=>$course['course_code'],'course_name'=>$course['course_name'],'department'=>$course['department'] ?? '—','term_number'=>$course['term_number'] ?? null,'term_parity'=>$course['term_parity'] ?? null,'course_type'=>$course['course_type'] ?? null,'credits'=>$course['credits'] ?? '—','student_capacity'=>$course['student_capacity'] ?? null,'semester'=>$selectedSemester,'lecturer_name'=>$course['lecturer_name'] ?? 'Not assigned','lecturer_username'=>$course['lecturer_username'] ?? '—','lecturer_email'=>$course['lecturer_email'] ?? '—','assigned'=>!empty($course['assigned_user_id']),'muted'=>!empty($course['is_muted']),'allocations'=>$allocationsByCourse[(string)$course['course_id']] ?? []], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>">
+                        <tr id="course-row-<?= (int)$course['course_id'] ?>" data-course-search="<?= e(strtolower($course['course_code'] . ' ' . $course['course_name'])) ?>" data-course-department="<?= e($course['department'] ?? '') ?>" data-course-id="<?= (int)$course['course_id'] ?>" data-course-details="<?= e(json_encode(['course_id'=>(int)$course['course_id'],'course_code'=>$course['course_code'],'course_name'=>$course['course_name'],'department'=>$course['department'] ?? '—','term_number'=>$course['term_number'] ?? null,'batch'=>$course['batch'] ?? null,'education'=>$course['education'] ?? null,'term_parity'=>$course['term_parity'] ?? null,'course_type'=>$course['course_type'] ?? null,'credits'=>$course['credits'] ?? '—','student_capacity'=>$course['student_capacity'] ?? null,'semester'=>$selectedSemester,'lecturer_name'=>$course['lecturer_name'] ?? 'Not assigned','lecturer_username'=>$course['lecturer_username'] ?? '—','lecturer_email'=>$course['lecturer_email'] ?? '—','assigned'=>!empty($course['assigned_user_id']),'muted'=>!empty($course['is_muted']),'allocations'=>$allocationsByCourse[(string)$course['course_id']] ?? []], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>">
                             <td><button type="button" class="course-detail-button" data-open-course><span class="course-code"><?= e($course['course_code']) ?></span><span class="course-name"><?= e($course['course_name']) ?></span><span class="course-open-hint">View details</span></button></td>
                             <td class="course-classification-info">
-                                <strong><?= e($course['department'] ?: 'Department not set') ?></strong>
+                                <strong><?= e($course['department'] ?: 'Faculty not set') ?></strong>
+                                <span><?= e($course['batch'] ?: 'Batch not set') ?></span>
                                 <span><?= e($course['course_type'] ?: 'Course type not set') ?></span>
                             </td>
                             <td><?= e($course['credits'] ?? '—') ?></td>
@@ -661,17 +680,17 @@ $unassignedCount = count($courses) - $assignedCount;
             <div><h2 id="modalTitle">Assign Lecturer</h2><p id="modalCourseName" class="lecturer-detail"></p></div>
             <button type="button" class="close" onclick="closeAssignModal()" aria-label="Close">×</button>
         </div>
-        <p class="lecturer-detail" id="lecturerModalHelp" style="font-size:14px;margin:0 0 12px">Lecturers from this course’s department are listed below. Search by name, username, or email, then select <strong>Assign</strong>.</p>
+        <p class="lecturer-detail" id="lecturerModalHelp" style="font-size:14px;margin:0 0 12px">Lecturers from this course’s faculty are listed below. Search by name, username, or email, then select <strong>Assign</strong>.</p>
         <input type="search" class="search" id="lecturerSearch" placeholder="Search by name, username, or email..." autocomplete="off">
         <div class="lecturer-list" id="lecturerList">
             <?php if (!$lecturers): ?>
-                <div class="no-results">No lecturer accounts with a department are registered yet.</div>
+                <div class="no-results">No lecturer accounts with a faculty are registered yet.</div>
             <?php else: ?>
                 <?php foreach ($lecturers as $lecturer): ?>
                     <div class="lecturer-option" data-department="<?= e($lecturer['department']) ?>" data-search="<?= e(strtolower($lecturer['full_name'] . ' ' . $lecturer['username'] . ' ' . ($lecturer['email'] ?? '') . ' ' . $lecturer['department'])) ?>">
                         <div class="lecturer-info">
                             <strong><?= e($lecturer['full_name']) ?></strong>
-                            <span>Department: <?= e($lecturer['department']) ?></span>
+                            <span>Faculty: <?= e($lecturer['department']) ?></span>
                             <span>Username: <?= e($lecturer['username']) ?></span>
                             <span>Email: <?= e($lecturer['email'] ?? 'Not provided') ?></span>
                         </div>
@@ -704,9 +723,11 @@ function openCourseDetails(row) {
         {label:'Course ID', value:c.course_id},
         {label:'Course Code', value:c.course_code, name:'course_code', required:true},
         {label:'Course Name', value:c.course_name, name:'course_name', required:true},
-        {label:'Department', value:c.department, name:'department', type:'suggest', required:true},
-        {label:'Academic Term', value:c.term_number, name:'term_number', type:'number'},
-        {label:'Term Parity (calculated automatically)', value:c.term_parity},
+        {label:'Faculty', value:c.department, name:'department', type:'faculty', required:true},
+        {label:'Academic Semester', value:c.term_number, name:'term_number', type:'semester'},
+        {label:'Batch', value:c.batch, name:'batch', type:'batch'},
+        {label:'Education', value:c.education, name:'education', maxLength:150},
+        {label:'Semester Parity (calculated automatically)', value:c.term_parity},
         {label:'Course Type', value:c.course_type, name:'course_type', required:true},
         {label:'Credits', value:c.credits, name:'credits', type:'number', step:'0.5', required:true},
         {label:'Course Capacity (Students)', value:c.student_capacity},
@@ -723,19 +744,25 @@ function openCourseDetails(row) {
         const labelEl = document.createElement('span'); labelEl.textContent = field.label;
         let valueEl;
         if (field.name) {
-            if (field.type === 'suggest') {
-                valueEl = document.createElement('input');
-                valueEl.type = 'text';
-                valueEl.setAttribute('list', 'courseDepartmentSuggestions');
-                valueEl.setAttribute('autocomplete', 'off');
+            if (field.type === 'faculty' || field.type === 'semester' || field.type === 'batch') {
+                // Fixed choices: the six SDU faculties, 1.–6. Semester or Bachelor/Master (both optional).
+                valueEl = document.createElement('select');
                 valueEl.className = 'course-edit-input';
-                valueEl.value = field.value == null ? '' : String(field.value);
+                const current = field.value == null ? '' : String(field.value);
+                const choices = field.type === 'faculty'
+                    ? [...document.querySelectorAll('#courseDepartmentSuggestions option')].map(o => [o.value, o.value])
+                    : field.type === 'batch'
+                        ? [['Bachelor', 'Bachelor'], ['Master', 'Master']]
+                        : [1, 2, 3, 4, 5, 6].map(n => [String(n), n + '. Semester']);
+                choices.unshift(['', field.type === 'faculty' ? 'Select faculty' : 'Not set']);
+                if (current !== '' && !choices.some(([v]) => v === current)) choices.push([current, current]);
+                choices.forEach(([v, text]) => valueEl.add(new Option(text, v, false, v === current)));
             } else {
                 valueEl = document.createElement('input');
                 valueEl.type = field.type || 'text';
                 if (field.step) valueEl.step = field.step;
-                if (field.name === 'term_number') { valueEl.min = '1'; valueEl.max = '20'; }
                 if (field.name === 'credits') { valueEl.min = '0.5'; valueEl.max = '30'; }
+                if (field.maxLength) valueEl.maxLength = field.maxLength;
                 valueEl.className = 'course-edit-input';
                 valueEl.value = field.value == null ? '' : String(field.value);
             }
@@ -868,7 +895,7 @@ function showCourseSuggestions() {
     if (!matches.length) {
         const empty = document.createElement('div');
         empty.className = 'course-search-empty';
-        empty.textContent = 'No courses match your search and selected department.';
+        empty.textContent = 'No courses match your search and selected faculty.';
         courseSearchSuggestions.appendChild(empty);
     } else {
         matches.forEach(row => {
@@ -924,7 +951,7 @@ function openAssignModal(courseId, courseName, isChange = false) {
     document.getElementById('modalCourseName').textContent = courseName;
     document.getElementById('lecturerModalHelp').innerHTML = changingLecturer
         ? 'Choose the replacement lecturer. Their name, username, and email will be fetched automatically from the lecturer account.'
-        : 'Lecturers from this course’s department are listed below. Search by name, username, or email, then select <strong>Assign</strong>.';
+        : 'Lecturers from this course’s faculty are listed below. Search by name, username, or email, then select <strong>Assign</strong>.';
     document.querySelectorAll('.modal-course-id').forEach(input => input.value = courseId);
     document.querySelectorAll('.lecturer-option form button').forEach(button => {
         button.textContent = changingLecturer ? 'Change to this lecturer' : 'Assign';
@@ -968,8 +995,10 @@ window.closeAssignModal = closeAssignModal;
 function filterLecturers() {
     const search = lecturerSearch.value.trim().toLowerCase();
     let shown = 0;
+    let inFaculty = 0;
     document.querySelectorAll('.lecturer-option').forEach(option => {
         const sameDepartment = (option.dataset.department || '').trim() === activeCourseDepartment;
+        if (sameDepartment) inFaculty++;
         const match = sameDepartment && option.dataset.search.includes(search);
         option.style.display = match ? 'flex' : 'none';
         if (match) shown++;
@@ -979,9 +1008,12 @@ function filterLecturers() {
         noResults = document.createElement('div');
         noResults.id = 'lecturerNoResults';
         noResults.className = 'no-results';
-        noResults.textContent = 'No lecturers match your search.';
         document.getElementById('lecturerList').appendChild(noResults);
     }
+    // Say why the list is empty: no lecturer in this faculty at all, or only no search match.
+    noResults.textContent = inFaculty === 0
+        ? 'No lecturers belong to ' + (activeCourseDepartment || 'this course’s faculty') + ' yet. Add a lecturer with this faculty under Lecturers List.'
+        : 'No lecturers match your search.';
     noResults.style.display = shown ? 'none' : 'block';
 }
 lecturerSearch.addEventListener('input', filterLecturers);
